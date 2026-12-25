@@ -14,7 +14,8 @@ public class GhostRunner : MonoBehaviour
     public Transform playerCar;
     public Transform ghostVisual;
     public float sampleInterval = 0.05f;
-    [Range(0.1f, 0.8f)] public float ghostAlpha = 0.32f;
+    public Color ghostTint = new Color(0f, 0.898f, 1f, 0.42f); // Translucent cyan ghost (#00E5FF)
+    [Range(0.1f, 0.8f)] public float ghostAlpha = 0.42f;
 
     private readonly List<Sample> currentRecording = new List<Sample>();
     private readonly List<Sample> bestGhost = new List<Sample>();
@@ -32,7 +33,7 @@ public class GhostRunner : MonoBehaviour
         {
             foreach (var sr in ghostVisual.GetComponentsInChildren<SpriteRenderer>())
             {
-                Color c = sr.color;
+                Color c = ghostTint;
                 c.a = ghostAlpha;
                 sr.color = c;
                 sr.sortingOrder = 4; // Always beneath player car (sort 5)

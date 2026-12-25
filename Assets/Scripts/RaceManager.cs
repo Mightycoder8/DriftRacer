@@ -21,12 +21,23 @@ public class RaceManager : MonoBehaviour
     public Color lampRedColor = new Color(0.95f, 0.25f, 0.25f, 1f);
     public Color lampGoColor = new Color(0.18f, 0.85f, 0.45f, 1f);
 
+    [Header("Stuck / Blocked Recovery")]
+    public float stuckSpeedThreshold = 0.6f;
+    public float stuckDelaySeconds = 5f;
+    public float holdToRestartDuration = 0.65f;
+
     private const string BestTimeKeyPrefix = "DriftRacer_BestTime_Lv";
     private const string BestMedalKeyPrefix = "DriftRacer_BestMedal_Lv";
 
     private float elapsedTime;
     private float currentTrackBest = float.MaxValue;
     private float splitToastTimer;
+    private float latestPaceDelta;
+    private bool hasPaceDelta;
+    private float stuckTimer;
+    private float holdRestartTimer;
+    private float driftScore;
+    private float topSpeedKph;
     private bool raceActive;
     private bool isPaused;
     private bool raceFinished;
@@ -142,6 +153,12 @@ public class RaceManager : MonoBehaviour
         lastRunEarnedGold = false;
         elapsedTime = 0f;
         splitToastTimer = 0f;
+        latestPaceDelta = 0f;
+        hasPaceDelta = false;
+        stuckTimer = 0f;
+        holdRestartTimer = 0f;
+        driftScore = 0f;
+        topSpeedKph = 0f;
         passedCheckpoints.Clear();
 
         if (ghostRunner != null)
@@ -175,6 +192,12 @@ public class RaceManager : MonoBehaviour
 
         elapsedTime = 0f;
         splitToastTimer = 0f;
+        latestPaceDelta = 0f;
+        hasPaceDelta = false;
+        stuckTimer = 0f;
+        holdRestartTimer = 0f;
+        driftScore = 0f;
+        topSpeedKph = 0f;
         raceActive = false;
         isPaused = false;
         raceFinished = false;
@@ -211,8 +234,8 @@ public class RaceManager : MonoBehaviour
         {
             gameUI.ShowRaceHUD();
             gameUI.SetRaceActiveHUD(false);
-            gameUI.SetSpeedAndBoost(0f, GetMaxDisplayKph(), 0f, false);
-            gameUI.UpdateHUD(GetFormattedTrackLabel(), GetCheckpointString(), GetBestString(), FormatTime(0f));
+            gameUI.SetSpeedAndBoost(0f, GetMaxDisplayKph(), 0f, false, false);
+            gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(0f));
         }
 
         UpdateTargetUI();
@@ -285,6 +308,9 @@ public class RaceManager : MonoBehaviour
 
         elapsedTime += Time.deltaTime;
         float speedKph = carController != null ? carController.CurrentSpeed * unitsToKph : 0f;
+        if (speedKph > topSpeedKph) topSpeedKph = speedKph;
+        if (carController != null && carController.IsSliding)
+            driftScore += carController.CurrentSidewaysSpeed * Time.deltaTime * 185f;
         float maxKph = GetMaxDisplayKph();
         float boostFill = 0f;
         bool isBoosting = false;
@@ -302,9 +328,15 @@ public class RaceManager : MonoBehaviour
 
         if (gameUI != null)
         {
-            gameUI.UpdateHUD(GetFormattedTrackLabel(), GetCheckpointString(), GetBestString(), FormatTime(elapsedTime));
-            gameUI.SetSpeedAndBoost(speedKph, maxKph, boostFill, isBoosting);
+            float targetKph = maxKph * 0.85f;
+            float speedDelta = speedKph - targetKph;
+            float paceDelta = hasPaceDelta ? latestPaceDelta : 0f;
+            bool isSliding = carController != null && carController.IsSliding;
+            gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(elapsedTime), paceDelta, speedDelta);
+            gameUI.SetSpeedAndBoost(speedKph, maxKph, boostFill, isSliding, isBoosting);
         }
+
+        UpdateStuckRecovery();
 
         if (ghostRunner != null)
             ghostRunner.TickReplay(elapsedTime);
@@ -326,6 +358,49 @@ public class RaceManager : MonoBehaviour
         }
     }
 
+    void UpdateStuckRecovery()
+    {
+        if (carController == null) return;
+
+        if (carController.CurrentSpeed <= stuckSpeedThreshold)
+        {
+            stuckTimer += Time.deltaTime;
+        }
+        else
+        {
+            if (stuckTimer >= stuckDelaySeconds && gameUI != null)
+                gameUI.SetStuckPrompt(false, 0f);
+            stuckTimer = 0f;
+            holdRestartTimer = 0f;
+            return;
+        }
+
+        if (stuckTimer < stuckDelaySeconds) return;
+
+        bool holding = Input.GetKey(KeyCode.Space) ||
+                       (gameUI != null && gameUI.IsHoldingRestartButton);
+
+        if (holding)
+            holdRestartTimer += Time.deltaTime;
+        else
+            holdRestartTimer = Mathf.MoveTowards(holdRestartTimer, 0f, Time.deltaTime * 2f);
+
+        float progress = holdToRestartDuration > 0.01f
+            ? Mathf.Clamp01(holdRestartTimer / holdToRestartDuration)
+            : 1f;
+
+        if (gameUI != null)
+            gameUI.SetStuckPrompt(true, progress);
+
+        if (holdRestartTimer >= holdToRestartDuration)
+        {
+            stuckTimer = 0f;
+            holdRestartTimer = 0f;
+            if (gameUI != null) gameUI.SetStuckPrompt(false, 0f);
+            RestartLevel();
+        }
+    }
+
     void HandleCarTriggerEnter(Collider2D other)
     {
         if (!raceActive || isPaused) return;
@@ -340,6 +415,8 @@ public class RaceManager : MonoBehaviour
                     currentRunSplits[splitIdx] = elapsedTime;
                     float targetSplit = GetTargetSplitTime(splitIdx);
                     float delta = elapsedTime - targetSplit;
+                    latestPaceDelta = delta;
+                    hasPaceDelta = true;
 
                     if (hud != null) hud.ShowSplitToast(splitIdx + 1, delta);
                     if (gameUI != null) gameUI.ShowSplitToast(splitIdx + 1, delta);
@@ -347,6 +424,10 @@ public class RaceManager : MonoBehaviour
 
                     if (raceAudio != null)
                         raceAudio.PlaySplit(delta <= 0f);
+
+                    var gateVisual = other.GetComponent<CheckpointGateVisual>();
+                    if (gateVisual != null)
+                        gateVisual.Flash(delta <= 0f);
                 }
                 UpdateStatusUI();
             }
@@ -362,6 +443,15 @@ public class RaceManager : MonoBehaviour
     {
         if (bestSplits != null && splitIndex < bestSplits.Length && bestSplits[splitIndex] > 0f)
             return bestSplits[splitIndex];
+
+        if (trackGenerator != null &&
+            trackGenerator.CheckpointIdealTimes != null &&
+            splitIndex >= 0 &&
+            splitIndex < trackGenerator.CheckpointIdealTimes.Length &&
+            trackGenerator.CheckpointIdealTimes[splitIndex] > 0f)
+        {
+            return trackGenerator.CheckpointIdealTimes[splitIndex];
+        }
 
         if (trackGenerator != null && totalCheckpoints > 0)
             return trackGenerator.GoldTime * ((splitIndex + 1f) / (totalCheckpoints + 1f));
@@ -452,7 +542,7 @@ public class RaceManager : MonoBehaviour
 
         if (gameUI != null)
         {
-            gameUI.UpdateHUD(trackLabel, GetCheckpointString(), GetBestString(), FormatTime(elapsedTime));
+            gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(elapsedTime));
             gameUI.ShowFinished(
                 isNewBest,
                 FormatTime(elapsedTime),
@@ -460,6 +550,8 @@ public class RaceManager : MonoBehaviour
                 vsPbAhead,
                 trackLabel,
                 nextMedalGapText,
+                Mathf.RoundToInt(driftScore),
+                Mathf.RoundToInt(topSpeedKph),
                 earnedBronze,
                 earnedSilver,
                 earnedGold
@@ -569,7 +661,7 @@ public class RaceManager : MonoBehaviour
                 hud.SetTargetTime("GOLD", trackGenerator.GoldTime);
         }
         if (gameUI != null)
-            gameUI.UpdateHUD(GetFormattedTrackLabel(), GetCheckpointString(), GetBestString(), FormatTime(elapsedTime));
+            gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(elapsedTime));
     }
 
     void UpdateStatusUI()
@@ -578,23 +670,29 @@ public class RaceManager : MonoBehaviour
         if (hud != null)
             hud.SetLapInfo(trackGenerator.currentLevel + 1, passedCheckpoints.Count, totalCheckpoints);
         if (gameUI != null)
-            gameUI.UpdateHUD(GetFormattedTrackLabel(), GetCheckpointString(), GetBestString(), FormatTime(elapsedTime));
+            gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(elapsedTime));
     }
 
-    string GetCheckpointString() => $"CP {passedCheckpoints.Count}/{totalCheckpoints}";
+    string GetTopLeftStatusString() => $"1/1  |  CP {passedCheckpoints.Count}/{totalCheckpoints}";
+
+    float GetTargetLapTime()
+    {
+        if (currentTrackBest < float.MaxValue) return currentTrackBest;
+        return trackGenerator != null ? trackGenerator.GoldTime : 16f;
+    }
 
     string GetBestString()
     {
         if (currentTrackBest < float.MaxValue)
-            return $"PB {FormatTime(currentTrackBest)}";
+            return $"PB: {FormatTime(currentTrackBest)}";
         float gold = trackGenerator != null ? trackGenerator.GoldTime : 16f;
-        return $"GOLD {FormatTime(gold)}";
+        return $"GOLD: {FormatTime(gold)}";
     }
 
     string GetFormattedTrackLabel()
     {
-        if (trackGenerator == null) return "TRACK";
-        return $"LV {trackGenerator.currentLevel + 1} · {trackGenerator.CurrentTrackName}";
+        if (trackGenerator == null) return "LEVEL 1: TRACK";
+        return $"LEVEL {trackGenerator.currentLevel + 1}: {trackGenerator.CurrentTrackName}";
     }
 
     float GetMaxDisplayKph()

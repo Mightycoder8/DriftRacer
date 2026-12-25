@@ -305,17 +305,24 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   startFinishSprite: {fileID: 0}
   trackScale: 2.2
-  trackWidth: 8.69
+  trackWidth: 6
   smoothnessPerSegment: 14
-  roadColor: {r: 0.24313726, g: 0.27450982, b: 0.32156864, a: 1}
+  roadColor: {r: 0.13725491, g: 0.15686275, b: 0.2, a: 1}
   curbPrimary: {r: 0.8509804, g: 0.16862746, b: 0.16862746, a: 1}
   curbSecondary: {r: 0.95686275, g: 0.9647059, b: 0.972549, a: 1}
   curbWidth: 0.56
   curbDashLength: 3
+  spawnAtmosphereProps: 1
+  runoffColor: {r: 0.075, g: 0.102, b: 0.165, a: 1}
+  arenaGridColor: {r: 0.15, g: 0.2, b: 0.3, a: 0.24}
   playerCar: {fileID: 1510733402}
   currentLevel: 0
-  goldSpeedFactor: 0.78
-  fallbackAvgSpeed: 12
+  goldDifficultyMultiplier: 1.04
+  silverMultiplier: 1.12
+  bronzeMultiplier: 1.24
+  cornerSlowdownWeight: 1.6
+  fallbackMaxSpeed: 16
+  fallbackAcceleration: 20
 --- !u!4 &189207619
 Transform:
   m_ObjectHideFlags: 0
@@ -413,7 +420,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.18039216, g: 0.43529412, b: 0.2509804, a: 1}
+  m_BackGroundColor: {r: 0.043137256, g: 0.06666667, b: 0.11764706, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -482,7 +489,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   target: {fileID: 1510733402}
-  backgroundColor: {r: 0.18039216, g: 0.43529412, b: 0.2509804, a: 1}
+  backgroundColor: {r: 0.043137256, g: 0.06666667, b: 0.11764706, a: 1}
   smoothTime: 0.14
   lookAheadDistance: 2.8
   minZoom: 12
@@ -616,6 +623,9 @@ MonoBehaviour:
   unitsToKph: 14
   lampRedColor: {r: 0.95, g: 0.25, b: 0.25, a: 1}
   lampGoColor: {r: 0.18, g: 0.85, b: 0.45, a: 1}
+  stuckSpeedThreshold: 0.6
+  stuckDelaySeconds: 5
+  holdToRestartDuration: 0.65
 --- !u!4 &1052079286
 Transform:
   m_ObjectHideFlags: 0
@@ -646,7 +656,8 @@ MonoBehaviour:
   playerCar: {fileID: 1510733402}
   ghostVisual: {fileID: 1545543737}
   sampleInterval: 0.05
-  ghostAlpha: 0.32
+  ghostTint: {r: 0, g: 0.8980392, b: 1, a: 0.42}
+  ghostAlpha: 0.42
 --- !u!1 &1510733398
 GameObject:
   m_ObjectHideFlags: 0
@@ -790,9 +801,12 @@ MonoBehaviour:
   rearWheelOffset: -0.35
   skidSlipThreshold: 2
   showCenterRacingLine: 1
-  racingLineColor: {r: 1, g: 1, b: 1, a: 0.72}
+  racingLineColor: {r: 0, g: 0.8980392, b: 1, a: 0.82}
   racingLineWidth: 0.16
   racingLineTime: 5.5
+  trailMinVertexDistance: 0.04
+  enableCarVisualJuice: 1
+  visualBodyRollAmount: 0.06
   driftSmoke: {fileID: 0}
   railSparks: {fileID: 0}
   sparkColor: {r: 1, g: 0.78, b: 0.28, a: 1}
@@ -867,8 +881,8 @@ MonoBehaviour:
   boostSustainForce: 20.9
   boostDuration: 0.45
   boostTrail: {fileID: 0}
-  normalTrailColor: {r: 0.25, g: 0.65, b: 1, a: 0.75}
-  turboTrailColor: {r: 1, g: 0.82, b: 0.15, a: 1}
+  normalTrailColor: {r: 0, g: 0.8980392, b: 1, a: 0.82}
+  turboTrailColor: {r: 0.9607843, g: 0.76862746, b: 0, a: 1}
   cameraTransform: {fileID: 519420032}
   impactShakeMagnitude: 0.22
   impactShakeDuration: 0.12
@@ -1106,10 +1120,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85bb6c6ded780460484cf844eba68c60, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  backgroundTexture: {fileID: 2800000, guid: a59c658c0b40141e4af6adce83bccdeb, type: 3}
+  backgroundTexture: {fileID: 2800000, guid: 11a1b2c3d4e540019a01b2c3d4e50001, type: 3}
   driftCarTexture: {fileID: 2800000, guid: 5b2e244175b9b41319799b5c30b1377d, type: 3}
-  soundOnIcon: {fileID: 2800000, guid: c194982bb31d940788c1bf66396d862f, type: 3}
-  soundMutedIcon: {fileID: 2800000, guid: c194982bb31d940788c1bf66396d862f, type: 3}
+  soundOnIcon: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50011, type: 3}
+  soundMutedIcon: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50012, type: 3}
+  exitIcon: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50013, type: 3}
+  startLightsHousingTexture: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50014, type: 3}
+  speedoArcFrameTexture: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50016, type: 3}
+  finishCardFrameTexture: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50015, type: 3}
+  medalGoldTexture: {fileID: 2800000, guid: 11a1b2c3d4e540019a01b2c3d4e50005, type: 3}
+  medalSilverTexture: {fileID: 2800000, guid: 11a1b2c3d4e540019a01b2c3d4e50006, type: 3}
+  medalBronzeTexture: {fileID: 2800000, guid: 11a1b2c3d4e540019a01b2c3d4e50007, type: 3}
   titleFont: {fileID: 12800000, guid: e3265ab4bf004d28a9537516768c1c75, type: 3}
   playLaunchAnimation: 1
   carDriveOutDuration: 0.65

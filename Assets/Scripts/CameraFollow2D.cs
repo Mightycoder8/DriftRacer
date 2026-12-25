@@ -7,7 +7,7 @@ public class CameraFollow2D : MonoBehaviour
     public Transform target;
 
     [Header("Backdrop")]
-    public Color backgroundColor = new Color(0.043f, 0.067f, 0.125f, 1f); // Deep midnight navy (#0B1120)
+    public Color backgroundColor = new Color(0.043f, 0.067f, 0.118f, 1f); // Dark navy/slate (#0B111E)
 
     [Header("Follow & Look-Ahead")]
     public float smoothTime = 0.14f;

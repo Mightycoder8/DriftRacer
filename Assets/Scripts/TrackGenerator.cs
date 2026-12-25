@@ -8,28 +8,38 @@ public class TrackGenerator : MonoBehaviour
 
     [Header("Visual Style")]
     public float trackScale = 2.2f;
-    public float trackWidth = 4.2f;
+    public float trackWidth = 6.0f;
     public int smoothnessPerSegment = 14;
-    public Color roadColor = new Color(0.17f, 0.21f, 0.29f, 1f);
-    public Color curbPrimary = new Color(0.96f, 0.29f, 0.22f, 1f); // Crisp coral-red
-    public Color curbSecondary = new Color(0.89f, 0.92f, 0.96f, 1f);
+    public Color roadColor = new Color(0.137f, 0.157f, 0.200f, 1f);     // Dark charcoal asphalt (#232833)
+    public Color curbPrimary = new Color(0.851f, 0.169f, 0.169f, 1f);   // Crisp racing red (#D92B2B)
+    public Color curbSecondary = new Color(0.957f, 0.965f, 0.973f, 1f); // Crisp curb white (#F4F6F8)
     public float curbWidth = 0.56f;
     public int curbDashLength = 3;
+
+    [Header("Trackside Atmosphere")]
+    public bool spawnAtmosphereProps = true;
+    public Color runoffColor = new Color(0.075f, 0.102f, 0.165f, 1f);
+    public Color arenaGridColor = new Color(0.15f, 0.20f, 0.30f, 0.24f);
 
     [Header("Player & Level (0 = Level 1, Endless)")]
     public Transform playerCar;
     public int currentLevel = 0;
 
-    [Header("Medal Target Tuning")]
-    [Tooltip("Fraction of car maxSpeed used to estimate an achievable Gold lap time.")]
-    [Range(0.55f, 0.95f)] public float goldSpeedFactor = 0.78f;
-    public float fallbackAvgSpeed = 12f;
+    [Header("Curvature-Aware Medal Calibration")]
+    [Range(1.00f, 1.15f)] public float goldDifficultyMultiplier = 1.04f;
+    [Range(1.05f, 1.30f)] public float silverMultiplier = 1.12f;
+    [Range(1.12f, 1.50f)] public float bronzeMultiplier = 1.24f;
+    [Range(0.4f, 4.0f)] public float cornerSlowdownWeight = 1.6f;
+    public float fallbackMaxSpeed = 16f;
+    public float fallbackAcceleration = 20f;
 
     public string CurrentTrackName { get; private set; }
     public int LastCheckpointCount { get; private set; }
+    public float IdealLapTime { get; private set; }
     public float GoldTime { get; private set; }
     public float SilverTime { get; private set; }
     public float BronzeTime { get; private set; }
+    public float[] CheckpointIdealTimes { get; private set; }
     public List<Vector3> CenterPoints { get; private set; }
     public float TotalLength { get; private set; }
 
@@ -81,11 +91,16 @@ public class TrackGenerator : MonoBehaviour
     private Vector2[] currentControlPoints;
     private Transform trackContainer;
 
-    // Cached runtime assets (freed cleanly in OnDestroy to prevent leaks)
+    // Cached runtime assets (freed cleanly in OnDestroy)
     private PhysicsMaterial2D wallMaterial;
     private Material sharedLineMaterial;
-    private Texture2D checkeredTex;
+    private readonly List<Object> runtimeAssets = new List<Object>();
     private Sprite generatedFinishSprite;
+    private Sprite solidSquareSprite;
+    private Sprite tireSprite;
+    private Sprite chevronSprite;
+    private Sprite glowSprite;
+    private Sprite gridBoxSprite;
 
     void Awake()
     {
@@ -99,15 +114,18 @@ public class TrackGenerator : MonoBehaviour
         if (spriteShader != null)
             sharedLineMaterial = new Material(spriteShader);
 
-       GenerateNewLevel(currentLevel);
+        GenerateNewLevel(currentLevel);
     }
 
     void OnDestroy()
     {
         if (wallMaterial != null) Destroy(wallMaterial);
         if (sharedLineMaterial != null) Destroy(sharedLineMaterial);
-        if (generatedFinishSprite != null) Destroy(generatedFinishSprite);
-        if (checkeredTex != null) Destroy(checkeredTex);
+        for (int i = 0; i < runtimeAssets.Count; i++)
+        {
+            if (runtimeAssets[i] != null) Destroy(runtimeAssets[i]);
+        }
+        runtimeAssets.Clear();
     }
 
     public int GenerateNewLevel(int levelIndex)
@@ -155,7 +173,6 @@ public class TrackGenerator : MonoBehaviour
             pts[i] = new Vector2(Mathf.Cos(angle) * r * 1.25f, Mathf.Sin(angle) * r);
         }
 
-        // Light smoothing pass to prevent razor-sharp V hairpins that self-intersect
         Vector2[] smoothed = new Vector2[pointCount];
         for (int i = 0; i < pointCount; i++)
         {
@@ -170,7 +187,11 @@ public class TrackGenerator : MonoBehaviour
 
     int BuildSmoothTrack(Vector2[] controlPoints)
     {
-        if (trackContainer != null) Destroy(trackContainer.gameObject);
+        if (trackContainer != null)
+        {
+            trackContainer.gameObject.SetActive(false);
+            Destroy(trackContainer.gameObject);
+        }
         trackContainer = new GameObject($"Track_{currentLevel + 1}_{CurrentTrackName}").transform;
 
         List<Vector3> centerPoints = new List<Vector3>();
@@ -189,50 +210,73 @@ public class TrackGenerator : MonoBehaviour
             }
         }
 
+        // Smooth sharp kinks so inner offsets never fold/pinch
+        centerPoints = SmoothCenterLoop(centerPoints, 8);
+        // Place Start/Finish on the straightest section so the checkered line connects cleanly
+        centerPoints = RotateToStraightestStart(centerPoints);
+
         float halfRoad = trackWidth * 0.5f;
+        float wallRadius = 0.14f;
+        float wallOffset = halfRoad + wallRadius;
         float curbOffset = halfRoad + curbWidth * 0.42f;
         float totalLength = 0f;
 
-        List<Vector2> rawLeftWall = new List<Vector2>(centerPoints.Count);
-        List<Vector2> rawRightWall = new List<Vector2>(centerPoints.Count);
-        List<Vector2> rawLeftCurb = new List<Vector2>(centerPoints.Count);
-        List<Vector2> rawRightCurb = new List<Vector2>(centerPoints.Count);
+        int ptCount = centerPoints.Count;
+        List<Vector2> tangents = new List<Vector2>(ptCount);
+        List<Vector2> normals = new List<Vector2>(ptCount);
+        List<Vector2> leftWall = new List<Vector2>(ptCount + 1);
+        List<Vector2> rightWall = new List<Vector2>(ptCount + 1);
+        List<Vector2> leftCurb = new List<Vector2>(ptCount);
+        List<Vector2> rightCurb = new List<Vector2>(ptCount);
 
-        for (int i = 0; i < centerPoints.Count; i++)
+        for (int i = 0; i < ptCount; i++)
         {
+            Vector3 prev = centerPoints[(i - 1 + ptCount) % ptCount];
             Vector3 curr = centerPoints[i];
-            Vector3 next = centerPoints[(i + 1) % centerPoints.Count];
+            Vector3 next = centerPoints[(i + 1) % ptCount];
             totalLength += Vector3.Distance(curr, next);
 
-            Vector2 tangent = ((Vector2)(next - curr)).normalized;
+            Vector2 tangent = ((Vector2)(next - prev)).normalized;
+            if (tangent.sqrMagnitude < 0.0001f)
+                tangent = ((Vector2)(next - curr)).normalized;
             Vector2 normal = new Vector2(-tangent.y, tangent.x);
 
-            rawLeftWall.Add((Vector2)curr + normal * halfRoad);
-            rawRightWall.Add((Vector2)curr - normal * halfRoad);
-
-            rawLeftCurb.Add((Vector2)curr + normal * curbOffset);
-            rawRightCurb.Add((Vector2)curr - normal * curbOffset);
+            tangents.Add(tangent);
+            normals.Add(normal);
+            leftWall.Add((Vector2)curr + normal * wallOffset);
+            rightWall.Add((Vector2)curr - normal * wallOffset);
+            leftCurb.Add((Vector2)curr + normal * curbOffset);
+            rightCurb.Add((Vector2)curr - normal * curbOffset);
         }
 
-        List<Vector2> leftWall = SanitizeWallPoints(rawLeftWall, centerPoints, halfRoad * 0.85f);
-        List<Vector2> rightWall = SanitizeWallPoints(rawRightWall, centerPoints, halfRoad * 0.85f);
+        leftWall = UntangleOffsetLoop(leftWall, tangents);
+        rightWall = UntangleOffsetLoop(rightWall, tangents);
+        leftCurb = UntangleOffsetLoop(leftCurb, tangents);
+        rightCurb = UntangleOffsetLoop(rightCurb, tangents);
 
-        List<Vector3> safeLeftCurb = ToVector3List(SanitizeWallPoints(rawLeftCurb, centerPoints, curbOffset * 0.85f));
-        List<Vector3> safeRightCurb = ToVector3List(SanitizeWallPoints(rawRightCurb, centerPoints, curbOffset * 0.85f));
+        // Close collider loops completely (zero gaps!)
+        leftWall.Add(leftWall[0]);
+        rightWall.Add(rightWall[0]);
 
         CenterPoints = centerPoints;
         TotalLength = totalLength;
 
-        CreateDashedCurbs("LeftCurbs", safeLeftCurb, curbWidth, 0);
-        CreateDashedCurbs("RightCurbs", safeRightCurb, curbWidth, 0);
+        if (spawnAtmosphereProps)
+        {
+            CreateArenaGrid(centerPoints);
+            CreateRibbon("TrackRunoff", centerPoints, trackWidth + curbWidth * 2f + 2.4f, runoffColor, -2);
+        }
+
+        CreateDashedCurbs("LeftCurbs", ToVector3List(leftCurb), curbWidth, 0);
+        CreateDashedCurbs("RightCurbs", ToVector3List(rightCurb), curbWidth, 0);
         CreateRibbon("TrackAsphalt", centerPoints, trackWidth, roadColor, 1);
 
-        CreateSafeEdgeWalls("LeftWall", leftWall, centerPoints, halfRoad * 0.72f);
-        CreateSafeEdgeWalls("RightWall", rightWall, centerPoints, halfRoad * 0.72f);
+        CreateSolidEdgeWall("LeftWall", leftWall, wallRadius);
+        CreateSolidEdgeWall("RightWall", rightWall, wallRadius);
 
-        // Start/Finish gate
+        // Start/Finish gate (aligned cleanly across the straightest segment)
         Vector3 startPos = centerPoints[0];
-        Vector2 startDir = ((Vector2)(centerPoints[1] - centerPoints[0])).normalized;
+        Vector2 startDir = ((Vector2)(centerPoints[1] - centerPoints[ptCount - 1])).normalized;
         float startAngle = Mathf.Atan2(startDir.y, startDir.x) * Mathf.Rad2Deg - 90f;
 
         GameObject finishObj = new GameObject("StartFinish");
@@ -243,28 +287,38 @@ public class TrackGenerator : MonoBehaviour
 
         var finishCol = finishObj.AddComponent<BoxCollider2D>();
         finishCol.isTrigger = true;
-        finishCol.size = new Vector2(trackWidth, 0.8f);
+        finishCol.size = new Vector2(trackWidth + 0.4f, 0.85f);
 
         GameObject finishVisual = new GameObject("FinishVisual");
         finishVisual.transform.SetParent(finishObj.transform, false);
         var sr = finishVisual.AddComponent<SpriteRenderer>();
         sr.sprite = startFinishSprite != null ? startFinishSprite : GetOrCreateCheckeredSprite();
         sr.sortingOrder = 2;
+        float finishSpan = trackWidth + 0.12f;
         finishVisual.transform.localScale = new Vector3(
-            trackWidth / sr.sprite.bounds.size.x,
-            0.55f / sr.sprite.bounds.size.y,
+            finishSpan / sr.sprite.bounds.size.x,
+            0.58f / sr.sprite.bounds.size.y,
             1f
         );
 
+        if (spawnAtmosphereProps)
+        {
+            CreateStartGantryAndGrid(startPos, startDir, startAngle, halfRoad);
+            SpawnTracksideAtmosphere(centerPoints, tangents, normals, halfRoad);
+        }
+
         PositionCar(startPos, startDir);
 
-        // Checkpoints evenly spaced along the loop
+        // Checkpoints evenly spaced along the loop with subtle floor timing strip + side pylons
         int checkpointTotal = 5;
-        int step = Mathf.Max(1, centerPoints.Count / (checkpointTotal + 1));
+        int step = Mathf.Max(1, ptCount / (checkpointTotal + 1));
+        int[] checkpointIndices = new int[checkpointTotal];
+
         for (int c = 1; c <= checkpointTotal; c++)
         {
-            int idx = Mathf.Min(c * step, centerPoints.Count - 1);
-            Vector2 cpDir = ((Vector2)(centerPoints[(idx + 1) % centerPoints.Count] - centerPoints[idx])).normalized;
+            int idx = Mathf.Min(c * step, ptCount - 1);
+            checkpointIndices[c - 1] = idx;
+            Vector2 cpDir = ((Vector2)(centerPoints[(idx + 1) % ptCount] - centerPoints[(idx - 1 + ptCount) % ptCount])).normalized;
             float cpAngle = Mathf.Atan2(cpDir.y, cpDir.x) * Mathf.Rad2Deg - 90f;
 
             GameObject cp = new GameObject($"Checkpoint_{c}");
@@ -275,116 +329,547 @@ public class TrackGenerator : MonoBehaviour
 
             var col = cp.AddComponent<BoxCollider2D>();
             col.isTrigger = true;
-            col.size = new Vector2(trackWidth * 1.15f, 1.2f);
+            col.size = new Vector2(trackWidth * 1.1f, 1.2f);
+
+            if (spawnAtmosphereProps)
+                AttachCheckpointVisual(cp.transform, halfRoad);
         }
 
-        // Calculate realistic medal targets based on car maxSpeed
-        float avgSpeed = fallbackAvgSpeed;
-        if (playerCar != null)
-        {
-            var arcade = playerCar.GetComponent<ArcadeCarController>();
-            if (arcade != null && arcade.maxSpeed > 1f)
-                avgSpeed = arcade.maxSpeed * goldSpeedFactor;
-        }
-
-        float baseTime = totalLength / Mathf.Max(1f, avgSpeed);
-        GoldTime = Mathf.Round(baseTime * 100f) / 100f;
-        SilverTime = Mathf.Round(baseTime * 1.22f * 100f) / 100f;
-        BronzeTime = Mathf.Round(baseTime * 1.50f * 100f) / 100f;
+        // Part 1: Curvature-aware realistic medal calibration
+        CalibrateMedalTimes(centerPoints, checkpointIndices);
 
         LastCheckpointCount = checkpointTotal;
         return checkpointTotal;
     }
 
-    List<Vector2> SanitizeWallPoints(List<Vector2> wallPts, List<Vector3> centerPts, float minCenterClearance)
+    // =========================================================================
+    // PART 1: CURVATURE-AWARE MEDAL TIME CALIBRATION
+    // =========================================================================
+    void CalibrateMedalTimes(List<Vector3> pts, int[] checkpointIndices)
     {
-        int count = wallPts.Count;
-        List<Vector2> result = new List<Vector2>(count);
-        float minSqr = minCenterClearance * minCenterClearance;
-        int localWindow = Mathf.Max(1, smoothnessPerSegment);
-
-        for (int i = 0; i < count; i++)
+        int m = pts.Count;
+        if (m < 4)
         {
-            Vector2 pt = wallPts[i];
-            Vector2 center = centerPts[i];
+            IdealLapTime = 10f;
+            GoldTime = 10.4f;
+            SilverTime = 11.65f;
+            BronzeTime = 12.90f;
+            CheckpointIdealTimes = new float[checkpointIndices.Length];
+            return;
+        }
 
-            bool folded = false;
-            for (int j = 0; j < centerPts.Count; j++)
+        float maxSpeed = fallbackMaxSpeed;
+        float accel = fallbackAcceleration;
+        float linearDamping = 0.2f;
+
+        if (playerCar != null)
+        {
+            var arcade = playerCar.GetComponent<ArcadeCarController>();
+            if (arcade != null)
             {
-                int distIdx = Mathf.Min(Mathf.Abs(i - j), count - Mathf.Abs(i - j));
-                if (distIdx <= localWindow) continue;
+                if (arcade.maxSpeed > 1f) maxSpeed = arcade.maxSpeed;
+                if (arcade.acceleration > 1f) accel = arcade.acceleration;
+            }
+            var rb = playerCar.GetComponent<Rigidbody2D>();
+            if (rb != null)
+                linearDamping = Mathf.Max(0f, rb.linearDamping);
+        }
 
-                Vector2 c = centerPts[j];
-                if ((pt - c).sqrMagnitude < minSqr)
+        float[] segLengths = new float[m];
+        float[] targetSpeeds = new float[m];
+
+        for (int i = 0; i < m; i++)
+        {
+            Vector2 a = pts[(i - 1 + m) % m];
+            Vector2 b = pts[i];
+            Vector2 c = pts[(i + 1) % m];
+
+            Vector2 v1 = b - a;
+            Vector2 v2 = c - b;
+            float l1 = Mathf.Max(0.01f, v1.magnitude);
+            float l2 = Mathf.Max(0.01f, v2.magnitude);
+            segLengths[i] = l2;
+
+            float dot = Mathf.Clamp(Vector2.Dot(v1 / l1, v2 / l2), -1f, 1f);
+            float turnRad = Mathf.Acos(dot);
+            float curvature = turnRad / Mathf.Max(0.05f, 0.5f * (l1 + l2));
+
+            float cornerSpeed = maxSpeed / (1f + curvature * cornerSlowdownWeight);
+            targetSpeeds[i] = Mathf.Clamp(cornerSpeed, maxSpeed * 0.52f, maxSpeed * 1.03f);
+        }
+
+        // Forward standing-start acceleration pass (v[0] = 0)
+        float[] simSpeeds = new float[m];
+        simSpeeds[0] = 0f;
+        for (int i = 1; i < m; i++)
+        {
+            float effAccel = Mathf.Max(4f, accel - linearDamping * simSpeeds[i - 1]);
+            float reachable = Mathf.Sqrt(simSpeeds[i - 1] * simSpeeds[i - 1] + 2f * effAccel * segLengths[i - 1]);
+            simSpeeds[i] = Mathf.Min(targetSpeeds[i], reachable);
+        }
+
+        // Backward braking/lookahead pass so tight hairpins slow down realistically on entry
+        const float brakingDecel = 24f;
+        for (int i = m - 2; i >= 1; i--)
+        {
+            float entryCap = Mathf.Sqrt(simSpeeds[i + 1] * simSpeeds[i + 1] + 2f * brakingDecel * segLengths[i]);
+            simSpeeds[i] = Mathf.Min(simSpeeds[i], entryCap);
+        }
+
+        float[] cumulativeTime = new float[m + 1];
+        cumulativeTime[0] = 0f;
+        for (int i = 0; i < m; i++)
+        {
+            float nextV = i + 1 < m ? simSpeeds[i + 1] : simSpeeds[m - 1];
+            float vAvg = Mathf.Max(2.5f, 0.5f * (simSpeeds[i] + nextV));
+            cumulativeTime[i + 1] = cumulativeTime[i] + (segLengths[i] / vAvg);
+        }
+
+        IdealLapTime = cumulativeTime[m];
+        GoldTime = Mathf.Round(IdealLapTime * goldDifficultyMultiplier * 100f) / 100f;
+        SilverTime = Mathf.Round(GoldTime * silverMultiplier * 100f) / 100f;
+        BronzeTime = Mathf.Round(GoldTime * bronzeMultiplier * 100f) / 100f;
+
+        CheckpointIdealTimes = new float[checkpointIndices.Length];
+        for (int c = 0; c < checkpointIndices.Length; c++)
+        {
+            int idx = Mathf.Clamp(checkpointIndices[c], 0, m);
+            CheckpointIdealTimes[c] = cumulativeTime[idx] * goldDifficultyMultiplier;
+        }
+
+        Debug.Log(
+            $"[TrackGenerator] LV {currentLevel + 1} '{CurrentTrackName}' | " +
+            $"Length: {TotalLength:0.1}u | Ideal: {IdealLapTime:0.00}s | " +
+            $"Gold: {GoldTime:0.00}s | Silver: {SilverTime:0.00}s | Bronze: {BronzeTime:0.00}s"
+        );
+    }
+
+    // =========================================================================
+    // PART 2: TRACKSIDE & ON-TRACK ATMOSPHERE
+    // =========================================================================
+    void CreateArenaGrid(List<Vector3> pts)
+    {
+        if (pts.Count == 0) return;
+
+        float minX = float.MaxValue, maxX = float.MinValue;
+        float minY = float.MaxValue, maxY = float.MinValue;
+        for (int i = 0; i < pts.Count; i++)
+        {
+            if (pts[i].x < minX) minX = pts[i].x;
+            if (pts[i].x > maxX) maxX = pts[i].x;
+            if (pts[i].y < minY) minY = pts[i].y;
+            if (pts[i].y > maxY) maxY = pts[i].y;
+        }
+
+        float margin = trackWidth * 2.5f + 10f;
+        float spacing = 6f;
+        minX = Mathf.Floor((minX - margin) / spacing) * spacing;
+        maxX = Mathf.Ceil((maxX + margin) / spacing) * spacing;
+        minY = Mathf.Floor((minY - margin) / spacing) * spacing;
+        maxY = Mathf.Ceil((maxY + margin) / spacing) * spacing;
+
+        GameObject gridParent = new GameObject("ArenaGrid");
+        gridParent.transform.SetParent(trackContainer);
+
+        for (float x = minX; x <= maxX; x += spacing)
+            CreateGridLine(gridParent.transform, new Vector3(x, minY, 0f), new Vector3(x, maxY, 0f));
+        for (float y = minY; y <= maxY; y += spacing)
+            CreateGridLine(gridParent.transform, new Vector3(minX, y, 0f), new Vector3(maxX, y, 0f));
+    }
+
+    void CreateGridLine(Transform parent, Vector3 a, Vector3 b)
+    {
+        GameObject line = new GameObject("G");
+        line.transform.SetParent(parent);
+        var lr = line.AddComponent<LineRenderer>();
+        lr.useWorldSpace = true;
+        lr.positionCount = 2;
+        lr.SetPositions(new[] { a, b });
+        lr.startWidth = 0.08f;
+        lr.endWidth = 0.08f;
+        lr.sortingOrder = -3;
+        lr.material = sharedLineMaterial;
+        lr.startColor = arenaGridColor;
+        lr.endColor = arenaGridColor;
+    }
+
+    void CreateStartGantryAndGrid(Vector3 startPos, Vector2 startDir, float startAngle, float halfRoad)
+    {
+        GameObject gantry = new GameObject("StartGantry");
+        gantry.transform.SetParent(trackContainer);
+        gantry.transform.position = startPos;
+        gantry.transform.rotation = Quaternion.Euler(0f, 0f, startAngle);
+
+        Sprite sq = GetOrCreateSolidSquareSprite();
+
+        // Painted starting grid box behind the start line
+        GameObject gridBox = new GameObject("GridBox");
+        gridBox.transform.SetParent(gantry.transform, false);
+        gridBox.transform.localPosition = new Vector3(0f, -1.25f, 0f);
+        var gsr = gridBox.AddComponent<SpriteRenderer>();
+        gsr.sprite = GetOrCreateGridBoxSprite();
+        gsr.color = new Color(0.96f, 0.77f, 0f, 0.55f);
+        gsr.sortingOrder = 2;
+        gridBox.transform.localScale = new Vector3(1.55f, 1.9f, 1f);
+
+        // Overhead gantry beam + yellow racing accent stripe
+        float span = trackWidth + curbWidth * 2f + 1.4f;
+        CreateSpriteChild(gantry.transform, "GantryBeam", sq, new Vector3(0f, 0.35f, 0f),
+            new Vector3(span, 0.44f, 1f), new Color(0.08f, 0.10f, 0.14f, 0.96f), 7);
+        CreateSpriteChild(gantry.transform, "GantryStripe", sq, new Vector3(0f, 0.35f, 0f),
+            new Vector3(span * 0.94f, 0.10f, 1f), new Color(0.961f, 0.769f, 0f, 0.95f), 8);
+
+        // Flanking gantry support posts & warm stadium floodlight pools
+        float postX = halfRoad + curbWidth + 0.55f;
+        CreateSpriteChild(gantry.transform, "PostLeft", sq, new Vector3(-postX, 0.35f, 0f),
+            new Vector3(0.45f, 0.95f, 1f), new Color(0.14f, 0.17f, 0.23f, 1f), 7);
+        CreateSpriteChild(gantry.transform, "PostRight", sq, new Vector3(postX, 0.35f, 0f),
+            new Vector3(0.45f, 0.95f, 1f), new Color(0.14f, 0.17f, 0.23f, 1f), 7);
+
+        // Soft stadium glow pools illuminating the start straight
+        Sprite glow = GetOrCreateGlowSprite();
+        CreateSpriteChild(gantry.transform, "StartGlowLeft", glow, new Vector3(-postX * 0.55f, 0.2f, 0f),
+            new Vector3(7.5f, 7.5f, 1f), new Color(0.98f, 0.92f, 0.76f, 0.11f), 2);
+        CreateSpriteChild(gantry.transform, "StartGlowRight", glow, new Vector3(postX * 0.55f, 0.2f, 0f),
+            new Vector3(7.5f, 7.5f, 1f), new Color(0.98f, 0.92f, 0.76f, 0.11f), 2);
+    }
+
+    void AttachCheckpointVisual(Transform cpTransform, float halfRoad)
+    {
+        Sprite sq = GetOrCreateSolidSquareSprite();
+
+        var stripSr = CreateSpriteChild(cpTransform, "TimingStrip", sq, Vector3.zero,
+            new Vector3(trackWidth + 0.06f, 0.22f, 1f), new Color(0.75f, 0.85f, 1f, 0.16f), 2);
+
+        float pylonX = halfRoad + curbWidth + 0.42f;
+        var leftPylon = CreateSpriteChild(cpTransform, "PylonLeft", sq, new Vector3(-pylonX, 0f, 0f),
+            new Vector3(0.28f, 0.55f, 1f), new Color(0.85f, 0.90f, 0.96f, 0.72f), 6);
+        var rightPylon = CreateSpriteChild(cpTransform, "PylonRight", sq, new Vector3(pylonX, 0f, 0f),
+            new Vector3(0.28f, 0.55f, 1f), new Color(0.85f, 0.90f, 0.96f, 0.72f), 6);
+
+        var gateVis = cpTransform.gameObject.AddComponent<CheckpointGateVisual>();
+        gateVis.Initialize(new[] { stripSr, leftPylon, rightPylon });
+    }
+
+    void SpawnTracksideAtmosphere(List<Vector3> pts, List<Vector2> tangents, List<Vector2> normals, float halfRoad)
+    {
+        GameObject propsRoot = new GameObject("TracksideProps");
+        propsRoot.transform.SetParent(trackContainer);
+
+        int count = pts.Count;
+        float minPropClearance = halfRoad + curbWidth + 0.70f;
+        float tireOffset = halfRoad + curbWidth + 0.95f;
+        float chevronOffset = halfRoad + curbWidth + 1.55f;
+        float lightOffset = halfRoad + curbWidth + 2.15f;
+
+        Sprite tireSpr = GetOrCreateTireSprite();
+        Sprite chevSpr = GetOrCreateChevronSprite();
+        Sprite glowSpr = GetOrCreateGlowSprite();
+        Sprite sqSpr = GetOrCreateSolidSquareSprite();
+
+        int lastChevronIdx = -999;
+        int lastLightIdx = -999;
+        int lastTireIdx = -999;
+
+        for (int i = 4; i < count - 4; i++)
+        {
+            Vector2 prevDir = tangents[(i - 2 + count) % count];
+            Vector2 nextDir = tangents[(i + 2) % count];
+            float signedTurn = prevDir.x * nextDir.y - prevDir.y * nextDir.x; // >0 = left turn, <0 = right turn
+            float absTurn = Mathf.Abs(signedTurn);
+
+            // Outer side of the turn is opposite the turn center
+            // normal = (-ty, tx) points LEFT; if turning LEFT (signedTurn > 0), outer side is RIGHT (-normal)
+            float outerSign = signedTurn > 0f ? -1f : 1f;
+            Vector2 outerNormal = normals[i] * outerSign;
+
+            // 1. Tire barrier stacks along outer high-curvature corners
+            if (absTurn > 0.22f && i - lastTireIdx >= 2)
+            {
+                Vector2 tirePos = (Vector2)pts[i] + outerNormal * tireOffset;
+                if (IsSafePropPosition(tirePos, pts, minPropClearance))
                 {
-                    folded = true;
-                    break;
+                    lastTireIdx = i;
+                    GameObject tire = new GameObject($"Tire_{i}");
+                    tire.transform.SetParent(propsRoot.transform);
+                    tire.transform.position = new Vector3(tirePos.x, tirePos.y, 0f);
+                    var tsr = tire.AddComponent<SpriteRenderer>();
+                    tsr.sprite = tireSpr;
+                    tsr.sortingOrder = 3;
+                    tire.transform.localScale = new Vector3(0.78f, 0.78f, 1f);
                 }
             }
 
-            if (folded)
-                pt = Vector2.Lerp(center, pt, 0.35f);
-
-            result.Add(pt);
-        }
-
-        return result;
-    }
-
-    void CreateSafeEdgeWalls(string baseName, List<Vector2> points, List<Vector3> centerPts, float minMidpointClearance)
-    {
-        GameObject parent = new GameObject(baseName);
-        parent.transform.SetParent(trackContainer);
-
-        float minSqr = minMidpointClearance * minMidpointClearance;
-        int localWindow = Mathf.Max(1, smoothnessPerSegment / 2);
-        List<Vector2> currentChain = new List<Vector2>();
-        int chainIndex = 0;
-
-        for (int i = 0; i < points.Count; i++)
-        {
-            Vector2 a = points[i];
-            Vector2 b = points[(i + 1) % points.Count];
-            Vector2 mid = (a + b) * 0.5f;
-
-            bool crossesRoad = false;
-            for (int j = 0; j < centerPts.Count; j++)
+            // 2. Corner warning chevrons on sharp bends pointing into the turn
+            if (absTurn > 0.36f && i - lastChevronIdx >= 9)
             {
-                int distIdx = Mathf.Min(Mathf.Abs(i - j), points.Count - Mathf.Abs(i - j));
-                if (distIdx <= localWindow) continue;
-
-                if ((mid - (Vector2)centerPts[j]).sqrMagnitude < minSqr)
+                Vector2 chevPos = (Vector2)pts[i] + outerNormal * chevronOffset;
+                if (IsSafePropPosition(chevPos, pts, minPropClearance + 0.35f))
                 {
-                    crossesRoad = true;
-                    break;
+                    lastChevronIdx = i;
+                    float ang = Mathf.Atan2(tangents[i].y, tangents[i].x) * Mathf.Rad2Deg;
+                    GameObject chev = new GameObject($"Chevron_{i}");
+                    chev.transform.SetParent(propsRoot.transform);
+                    chev.transform.position = new Vector3(chevPos.x, chevPos.y, 0f);
+                    chev.transform.rotation = Quaternion.Euler(0f, 0f, ang);
+                    var csr = chev.AddComponent<SpriteRenderer>();
+                    csr.sprite = chevSpr;
+                    csr.sortingOrder = 4;
+                    chev.transform.localScale = new Vector3(1.65f, 0.52f, 1f);
                 }
             }
 
-            if (crossesRoad)
+            // 3. Stadium floodlight towers & soft night glow pools at spaced intervals
+            if (i - lastLightIdx >= 18)
             {
-                FlushChain(parent.transform, baseName, ref chainIndex, currentChain);
-                continue;
+                Vector2 lightPos = (Vector2)pts[i] + outerNormal * lightOffset;
+                if (IsSafePropPosition(lightPos, pts, minPropClearance + 0.6f))
+                {
+                    lastLightIdx = i;
+                    GameObject tower = new GameObject($"Floodlight_{i}");
+                    tower.transform.SetParent(propsRoot.transform);
+                    tower.transform.position = new Vector3(lightPos.x, lightPos.y, 0f);
+
+                    // Light pole base + fixture
+                    CreateSpriteChild(tower.transform, "Pole", sqSpr, Vector3.zero,
+                        new Vector3(0.36f, 0.36f, 1f), new Color(0.18f, 0.22f, 0.30f, 1f), 7);
+                    CreateSpriteChild(tower.transform, "LampHead", sqSpr, Vector3.zero,
+                        new Vector3(0.20f, 0.20f, 1f), new Color(1f, 0.95f, 0.78f, 1f), 8);
+
+                    // Soft stadium glow cast slightly toward the track
+                    Vector2 glowOffset = -outerNormal * 1.9f;
+                    CreateSpriteChild(tower.transform, "GlowPool", glowSpr, new Vector3(glowOffset.x, glowOffset.y, 0f),
+                        new Vector3(8.5f, 8.5f, 1f), new Color(0.76f, 0.88f, 1f, 0.085f), 2);
+                }
             }
-
-            if (currentChain.Count == 0)
-                currentChain.Add(a);
-            currentChain.Add(b);
         }
-
-        FlushChain(parent.transform, baseName, ref chainIndex, currentChain);
     }
 
-    void FlushChain(Transform parent, string baseName, ref int index, List<Vector2> chain)
+    bool IsSafePropPosition(Vector2 candidate, List<Vector3> centerPts, float minClearance)
     {
-        if (chain.Count >= 2)
+        float minSqr = minClearance * minClearance;
+        for (int i = 0; i < centerPts.Count; i++)
         {
-            GameObject seg = new GameObject($"{baseName}_{index++}");
-            seg.transform.SetParent(parent);
-            var edge = seg.AddComponent<EdgeCollider2D>();
-            edge.points = chain.ToArray();
-            edge.sharedMaterial = wallMaterial;
+            Vector2 c = centerPts[i];
+            if ((candidate - c).sqrMagnitude < minSqr)
+                return false;
         }
-        chain.Clear();
+        return true;
+    }
+
+    SpriteRenderer CreateSpriteChild(
+        Transform parent,
+        string objName,
+        Sprite sprite,
+        Vector3 localPos,
+        Vector3 localScale,
+        Color color,
+        int sortOrder)
+    {
+        GameObject go = new GameObject(objName);
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = localPos;
+        go.transform.localScale = localScale;
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = color;
+        sr.sortingOrder = sortOrder;
+        return sr;
+    }
+
+    // =========================================================================
+    // TRACK GEOMETRY & COLLIDERS
+    // =========================================================================
+    List<Vector3> SmoothCenterLoop(List<Vector3> pts, int iterations)
+    {
+        int n = pts.Count;
+        if (n < 4) return pts;
+
+        List<Vector3> curr = new List<Vector3>(pts);
+        List<Vector3> next = new List<Vector3>(n);
+
+        for (int iter = 0; iter < iterations; iter++)
+        {
+            next.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 a = curr[(i - 1 + n) % n];
+                Vector3 b = curr[i];
+                Vector3 c = curr[(i + 1) % n];
+                next.Add(b * 0.5f + (a + c) * 0.25f);
+            }
+            var tmp = curr;
+            curr = next;
+            next = tmp;
+        }
+
+        return curr;
+    }
+
+    List<Vector3> RotateToStraightestStart(List<Vector3> pts)
+    {
+        int n = pts.Count;
+        if (n < 12) return pts;
+
+        int window = Mathf.Min(4, n / 6);
+        int bestIdx = 0;
+        float bestStraightness = -1f;
+
+        for (int i = 0; i < n; i++)
+        {
+            float minDot = 1f;
+            for (int offset = -window; offset <= window; offset++)
+            {
+                int idx = (i + offset + n) % n;
+                Vector2 dPrev = ((Vector2)(pts[idx] - pts[(idx - 1 + n) % n])).normalized;
+                Vector2 dNext = ((Vector2)(pts[(idx + 1) % n] - pts[idx])).normalized;
+                float dot = Vector2.Dot(dPrev, dNext);
+                if (dot < minDot) minDot = dot;
+            }
+
+            if (minDot > bestStraightness)
+            {
+                bestStraightness = minDot;
+                bestIdx = i;
+            }
+        }
+
+        if (bestIdx == 0) return pts;
+
+        List<Vector3> rotated = new List<Vector3>(n);
+        for (int i = 0; i < n; i++)
+            rotated.Add(pts[(bestIdx + i) % n]);
+        return rotated;
+    }
+
+    List<Vector2> UntangleOffsetLoop(List<Vector2> offsetPts, List<Vector2> tangents)
+    {
+        int n = offsetPts.Count;
+        if (n < 4) return offsetPts;
+
+        List<Vector2> pts = new List<Vector2>(offsetPts);
+
+        for (int pass = 0; pass < 6; pass++)
+        {
+            bool anyFold = false;
+            for (int i = 0; i < n; i++)
+            {
+                int next = (i + 1) % n;
+                Vector2 seg = pts[next] - pts[i];
+                if (Vector2.Dot(seg, tangents[i]) < 0f)
+                {
+                    Vector2 mid = (pts[i] + pts[next]) * 0.5f;
+                    pts[i] = mid;
+                    pts[next] = mid;
+                    anyFold = true;
+                }
+            }
+            if (!anyFold) break;
+        }
+
+        List<Vector2> smoothed = new List<Vector2>(n);
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 prev = pts[(i - 1 + n) % n];
+            Vector2 curr = pts[i];
+            Vector2 next = pts[(i + 1) % n];
+            smoothed.Add(curr * 0.6f + (prev + next) * 0.2f);
+        }
+
+        return smoothed;
+    }
+
+    void CreateSolidEdgeWall(string wallName, List<Vector2> closedPoints, float edgeRadius)
+    {
+        List<Vector2> cleanPoints = RemovePinchedLoops(closedPoints);
+        GameObject wall = new GameObject(wallName);
+        wall.transform.SetParent(trackContainer);
+        var edge = wall.AddComponent<EdgeCollider2D>();
+        edge.points = cleanPoints.ToArray();
+        edge.edgeRadius = edgeRadius;
+        edge.sharedMaterial = wallMaterial;
+    }
+
+    static List<Vector2> RemovePinchedLoops(List<Vector2> closedPoints)
+    {
+        if (closedPoints == null || closedPoints.Count < 5)
+            return closedPoints;
+
+        // Work on open ring (last point duplicates first)
+        List<Vector2> ring = new List<Vector2>(closedPoints.Count);
+        int openCount = closedPoints.Count;
+        if (Vector2.Distance(closedPoints[0], closedPoints[openCount - 1]) < 0.01f)
+            openCount--;
+
+        for (int i = 0; i < openCount; i++)
+        {
+            if (ring.Count == 0 || Vector2.Distance(ring[ring.Count - 1], closedPoints[i]) > 0.02f)
+                ring.Add(closedPoints[i]);
+        }
+
+        for (int iter = 0; iter < 16 && ring.Count >= 6; iter++)
+        {
+            bool found = false;
+            int n = ring.Count;
+            int maxSpan = Mathf.Min(24, n / 3);
+
+            for (int i = 0; i < n && !found; i++)
+            {
+                Vector2 a = ring[i];
+                Vector2 b = ring[(i + 1) % n];
+
+                for (int span = 2; span <= maxSpan; span++)
+                {
+                    int j = (i + span) % n;
+                    Vector2 c = ring[j];
+                    Vector2 d = ring[(j + 1) % n];
+
+                    if (TrySegmentIntersect2D(a, b, c, d, out Vector2 hit))
+                    {
+                        // Rebuild ring replacing vertices (i+1 .. j) with the single miter vertex `hit`
+                        List<Vector2> nextRing = new List<Vector2>(n - span + 1);
+                        int k = (j + 1) % n;
+                        int keepCount = n - span;
+                        for (int step = 0; step < keepCount; step++)
+                        {
+                            Vector2 p = ring[(k + step) % n];
+                            if (nextRing.Count == 0 || Vector2.Distance(nextRing[nextRing.Count - 1], p) > 0.02f)
+                                nextRing.Add(p);
+                        }
+                        if (nextRing.Count == 0 || Vector2.Distance(nextRing[nextRing.Count - 1], hit) > 0.02f)
+                            nextRing.Add(hit);
+
+                        ring = nextRing;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!found) break;
+        }
+
+        if (ring.Count >= 3)
+            ring.Add(ring[0]);
+        return ring;
+    }
+
+    static bool TrySegmentIntersect2D(Vector2 a, Vector2 b, Vector2 c, Vector2 d, out Vector2 hit)
+    {
+        hit = Vector2.zero;
+        Vector2 r = b - a;
+        Vector2 s = d - c;
+        float denom = r.x * s.y - r.y * s.x;
+        if (Mathf.Abs(denom) < 1e-6f) return false;
+        Vector2 qp = c - a;
+        float t = (qp.x * s.y - qp.y * s.x) / denom;
+        float u = (qp.x * r.y - qp.y * r.x) / denom;
+        if (t > 0.0001f && t < 0.9999f && u > 0.0001f && u < 0.9999f)
+        {
+            hit = a + t * r;
+            return true;
+        }
+        return false;
     }
 
     static List<Vector3> ToVector3List(List<Vector2> pts)
@@ -394,7 +879,6 @@ public class TrackGenerator : MonoBehaviour
         return outPts;
     }
 
-    // Batches each contiguous same-color dash into a single LineRenderer
     void CreateDashedCurbs(string name, List<Vector3> pts, float width, int sortOrder)
     {
         GameObject parent = new GameObject(name);
@@ -426,7 +910,7 @@ public class TrackGenerator : MonoBehaviour
             lr.startWidth = width;
             lr.endWidth = width;
             lr.numCapVertices = 0;
-            lr.numCornerVertices = 2;
+            lr.numCornerVertices = 4;
             lr.sortingOrder = sortOrder;
             lr.material = sharedLineMaterial;
             lr.startColor = col;
@@ -482,18 +966,130 @@ public class TrackGenerator : MonoBehaviour
         }
     }
 
+    // =========================================================================
+    // PROCEDURAL CACHED SPRITES (ZERO LEAKS)
+    // =========================================================================
+    Sprite RegisterSprite(Texture2D tex, float ppu)
+    {
+        runtimeAssets.Add(tex);
+        Sprite spr = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f), ppu);
+        runtimeAssets.Add(spr);
+        return spr;
+    }
+
     Sprite GetOrCreateCheckeredSprite()
     {
         if (generatedFinishSprite != null) return generatedFinishSprite;
-
-        checkeredTex = new Texture2D(10, 2);
-        checkeredTex.filterMode = FilterMode.Point;
+        Texture2D tex = new Texture2D(10, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
         for (int x = 0; x < 10; x++)
             for (int y = 0; y < 2; y++)
-                checkeredTex.SetPixel(x, y, (x + y) % 2 == 0 ? Color.white : new Color(0.08f, 0.10f, 0.14f, 1f));
-        checkeredTex.Apply();
-        generatedFinishSprite = Sprite.Create(checkeredTex, new Rect(0, 0, 10, 2), new Vector2(0.5f, 0.5f), 10f);
+                tex.SetPixel(x, y, (x + y) % 2 == 0 ? Color.white : new Color(0.08f, 0.10f, 0.14f, 1f));
+        tex.Apply();
+        generatedFinishSprite = RegisterSprite(tex, 10f);
         return generatedFinishSprite;
+    }
+
+    Sprite GetOrCreateSolidSquareSprite()
+    {
+        if (solidSquareSprite != null) return solidSquareSprite;
+        Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        for (int x = 0; x < 2; x++)
+            for (int y = 0; y < 2; y++)
+                tex.SetPixel(x, y, Color.white);
+        tex.Apply();
+        solidSquareSprite = RegisterSprite(tex, 2f);
+        return solidSquareSprite;
+    }
+
+    Sprite GetOrCreateTireSprite()
+    {
+        if (tireSprite != null) return tireSprite;
+        const int sz = 32;
+        Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        float half = (sz - 1) * 0.5f;
+        for (int x = 0; x < sz; x++)
+        {
+            for (int y = 0; y < sz; y++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(half, half)) / half;
+                Color c = Color.clear;
+                if (d <= 0.96f)
+                {
+                    if (d > 0.52f) c = new Color(0.11f, 0.13f, 0.17f, 0.96f);       // Dark rubber tire
+                    else if (d > 0.36f) c = new Color(0.24f, 0.27f, 0.33f, 0.95f);  // Rim ring
+                    else c = new Color(0.06f, 0.08f, 0.11f, 0.90f);                 // Hollow center
+                }
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+        tireSprite = RegisterSprite(tex, sz);
+        return tireSprite;
+    }
+
+    Sprite GetOrCreateChevronSprite()
+    {
+        if (chevronSprite != null) return chevronSprite;
+        const int w = 64, h = 24;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+        Color yellow = new Color(0.961f, 0.769f, 0f, 1f);
+        Color dark = new Color(0.07f, 0.08f, 0.11f, 1f);
+        for (int x = 0; x < w; x++)
+        {
+            for (int y = 0; y < h; y++)
+            {
+                if (x < 2 || x >= w - 2 || y < 2 || y >= h - 2)
+                {
+                    tex.SetPixel(x, y, dark);
+                    continue;
+                }
+                int dy = Mathf.Abs(y - h / 2);
+                int stripe = ((x - dy) / 10) % 2;
+                tex.SetPixel(x, y, stripe == 0 ? yellow : dark);
+            }
+        }
+        tex.Apply();
+        chevronSprite = RegisterSprite(tex, w);
+        return chevronSprite;
+    }
+
+    Sprite GetOrCreateGlowSprite()
+    {
+        if (glowSprite != null) return glowSprite;
+        const int sz = 64;
+        Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        float half = (sz - 1) * 0.5f;
+        for (int x = 0; x < sz; x++)
+        {
+            for (int y = 0; y < sz; y++)
+            {
+                float d = Mathf.Clamp01(Vector2.Distance(new Vector2(x, y), new Vector2(half, half)) / half);
+                float a = Mathf.Pow(1f - d, 2.2f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        tex.Apply();
+        glowSprite = RegisterSprite(tex, sz);
+        return glowSprite;
+    }
+
+    Sprite GetOrCreateGridBoxSprite()
+    {
+        if (gridBoxSprite != null) return gridBoxSprite;
+        const int w = 32, h = 40;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+        for (int x = 0; x < w; x++)
+        {
+            for (int y = 0; y < h; y++)
+            {
+                bool topLine = y >= h - 4;
+                bool sideLines = (x < 3 || x >= w - 3) && y >= h - 18;
+                tex.SetPixel(x, y, (topLine || sideLines) ? Color.white : Color.clear);
+            }
+        }
+        tex.Apply();
+        gridBoxSprite = RegisterSprite(tex, w);
+        return gridBoxSprite;
     }
 
     Vector2 CatmullRom(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, float t)

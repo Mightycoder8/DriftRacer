@@ -16,8 +16,8 @@ public class ArcadeJuiceController : MonoBehaviour
 
     [Header("Boost Trail Colors")]
     public TrailRenderer boostTrail;
-    public Color normalTrailColor = new Color(0.25f, 0.65f, 1f, 0.75f);
-    public Color turboTrailColor = new Color(1f, 0.82f, 0.15f, 1f);
+    public Color normalTrailColor = new Color(0f, 0.898f, 1f, 0.82f);  // Glowing cyan (#00E5FF)
+    public Color turboTrailColor = new Color(0.961f, 0.769f, 0f, 1f); // Racing gold (#F5C400)
 
     [Header("Camera Shake")]
     public Transform cameraTransform;
@@ -71,6 +71,12 @@ public class ArcadeJuiceController : MonoBehaviour
         turboGradient = BuildFadeGradient(turboTrailColor);
 
         ApplyTrailGradient(normalGradient, emitting: false);
+    }
+
+    void Start()
+    {
+        if (boostTrail == null && car != null)
+            boostTrail = car.racingLineTrail;
     }
 
     void OnDisable()

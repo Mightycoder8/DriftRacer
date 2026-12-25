@@ -48,3 +48,6 @@ sysinfo.txt
 *.app
 .DS_Store
 Thumbs.db
+
+# Local editor-only MCP package
+Packages/com.coplaydev.unity-mcp/

@@ -12,6 +12,13 @@ public class DriftRacerGameUIController : MonoBehaviour
     public Texture2D driftCarTexture;
     public Texture2D soundOnIcon;
     public Texture2D soundMutedIcon;
+    public Texture2D exitIcon;
+    public Texture2D startLightsHousingTexture;
+    public Texture2D speedoArcFrameTexture;
+    public Texture2D finishCardFrameTexture;
+    public Texture2D medalGoldTexture;
+    public Texture2D medalSilverTexture;
+    public Texture2D medalBronzeTexture;
     public Font titleFont;
 
     [Header("Play Transition")]
@@ -66,43 +73,45 @@ public class DriftRacerGameUIController : MonoBehaviour
     private VisualElement lampsRoot;
     private readonly VisualElement[] lamps = new VisualElement[3];
     private VisualElement splitToast;
+    private VisualElement stuckPrompt;
+    private VisualElement stuckHoldFill;
     private VisualElement speedDock;
-    private VisualElement boostFill;
+    private VisualElement speedBarPanel;
+    private VisualElement speedBarsContainer;
     private readonly List<VisualElement> speedSegments = new List<VisualElement>();
     private VisualElement pauseBackdrop;
+    private VisualElement pauseCard;
     private VisualElement finishBackdrop;
     private VisualElement finishCard;
     private VisualElement blackWipe;
-    private VisualElement soundIcon;
+    private VisualElement soundIconEl;
+    private VisualElement exitIconEl;
 
     private Image driftCar;
+    private Image finishMedalImage;
+
     private Label titleLabel;
     private Label soundLabel;
-    private Label trackNameLabel;
     private Label statusLabel;
+    private Label paceDeltaLabel;
+    private Label speedDeltaLabel;
     private Label bestLabel;
     private Label timerLabel;
     private Label countdownLabel;
     private Label splitTagLabel;
     private Label splitDeltaLabel;
-    private Label boostLabel;
     private Label speedValueLabel;
+    private Label driftBadgeLabel;
     private Label pauseTrackLabel;
     private Label finishTitleLabel;
+    private Label finishSubtitleLabel;
     private Label finishTimeLabel;
     private Label finishMedalLabel;
-    private Label nextMedalGapLabel;
     private Label finishPbLabel;
-    private Label finishTrackLabel;
+    private Label finishTelemetryLabel;
+    private Label nextMedalGapLabel;
     private Label retryLabel;
     private Label nextLabel;
-
-    private VisualElement medalBronze;
-    private VisualElement medalSilver;
-    private VisualElement medalGold;
-    private Label medalBronzeText;
-    private Label medalSilverText;
-    private Label medalGoldText;
 
     private Button playButton;
     private Button soundButton;
@@ -114,12 +123,16 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Button retryButton;
     private Button nextButton;
     private Button homeButton;
+    private Button stuckRestartButton;
 
     private bool isMuted;
     private bool isTransitioning;
     private bool eventsBound;
+    private bool isHoldingRestartButton;
     private Coroutine transitionRoutine;
     private readonly List<SmokePuff> activeSmoke = new List<SmokePuff>();
+
+    public bool IsHoldingRestartButton => isHoldingRestartButton;
 
     void OnEnable()
     {
@@ -189,46 +202,46 @@ public class DriftRacerGameUIController : MonoBehaviour
         lamps[1] = root.Q<VisualElement>("lamp-1");
         lamps[2] = root.Q<VisualElement>("lamp-2");
         splitToast = root.Q<VisualElement>("split-toast");
+        stuckPrompt = root.Q<VisualElement>("stuck-prompt");
+        stuckHoldFill = root.Q<VisualElement>("stuck-hold-fill");
         speedDock = root.Q<VisualElement>("speed-dock");
-        boostFill = root.Q<VisualElement>("boost-fill");
+        speedBarPanel = root.Q<VisualElement>("speed-bar-panel");
+        speedBarsContainer = root.Q<VisualElement>("speed-bars");
         pauseBackdrop = root.Q<VisualElement>("pause-backdrop");
+        pauseCard = root.Q<VisualElement>("pause-card");
         finishBackdrop = root.Q<VisualElement>("finish-backdrop");
         finishCard = root.Q<VisualElement>("finish-card");
         blackWipe = root.Q<VisualElement>("black-wipe");
 
-        speedSegments.Clear();
-        root.Query<VisualElement>(className: "speed-seg").ToList(speedSegments);
+        BuildSpeedometerArcSegments();
 
         driftCar = root.Q<Image>("drift-car");
-        soundIcon = root.Q<VisualElement>("sound-icon");
+        finishMedalImage = root.Q<Image>("finish-medal-image");
+        soundIconEl = root.Q<VisualElement>("sound-icon");
+        exitIconEl = root.Q<VisualElement>("exit-icon");
 
         titleLabel = root.Q<Label>("title-label");
         soundLabel = root.Q<Label>("sound-label");
-        trackNameLabel = root.Q<Label>("track-name-label");
         statusLabel = root.Q<Label>("status-label");
+        paceDeltaLabel = root.Q<Label>("pace-delta-label");
+        speedDeltaLabel = root.Q<Label>("speed-delta-label");
         bestLabel = root.Q<Label>("best-label");
         timerLabel = root.Q<Label>("timer-label");
         countdownLabel = root.Q<Label>("countdown-label");
         splitTagLabel = root.Q<Label>("split-tag-label");
         splitDeltaLabel = root.Q<Label>("split-delta-label");
-        boostLabel = root.Q<Label>("boost-label");
         speedValueLabel = root.Q<Label>("speed-value-label");
+        driftBadgeLabel = root.Q<Label>("drift-badge-label");
         pauseTrackLabel = root.Q<Label>("pause-track-label");
         finishTitleLabel = root.Q<Label>("finish-title-label");
+        finishSubtitleLabel = root.Q<Label>("finish-subtitle-label");
         finishTimeLabel = root.Q<Label>("finish-time-label");
         finishMedalLabel = root.Q<Label>("finish-medal-label");
-        nextMedalGapLabel = root.Q<Label>("next-medal-gap-label");
         finishPbLabel = root.Q<Label>("finish-pb-label");
-        finishTrackLabel = root.Q<Label>("finish-track-label");
+        finishTelemetryLabel = root.Q<Label>("finish-telemetry-label");
+        nextMedalGapLabel = root.Q<Label>("next-medal-gap-label");
         retryLabel = root.Q<Label>("retry-label");
         nextLabel = root.Q<Label>("next-label");
-
-        medalBronze = root.Q<VisualElement>("medal-bronze");
-        medalSilver = root.Q<VisualElement>("medal-silver");
-        medalGold = root.Q<VisualElement>("medal-gold");
-        medalBronzeText = root.Q<Label>("medal-bronze-text");
-        medalSilverText = root.Q<Label>("medal-silver-text");
-        medalGoldText = root.Q<Label>("medal-gold-text");
 
         playButton = root.Q<Button>("play-btn");
         soundButton = root.Q<Button>("sound-btn");
@@ -240,6 +253,7 @@ public class DriftRacerGameUIController : MonoBehaviour
         retryButton = root.Q<Button>("retry-btn");
         nextButton = root.Q<Button>("next-btn");
         homeButton = root.Q<Button>("home-btn");
+        stuckRestartButton = root.Q<Button>("stuck-restart-btn");
 
         if (screenRoot != null)
         {
@@ -259,6 +273,35 @@ public class DriftRacerGameUIController : MonoBehaviour
             driftCar.image = driftCarTexture;
             driftCar.scaleMode = ScaleMode.ScaleToFit;
         }
+
+        if (exitIconEl != null)
+        {
+            if (exitIcon != null)
+            {
+                exitIconEl.style.backgroundImage = new StyleBackground(exitIcon);
+                exitIconEl.style.display = DisplayStyle.Flex;
+            }
+            else
+            {
+                exitIconEl.style.display = DisplayStyle.None;
+            }
+        }
+
+        if (lampsRoot != null && startLightsHousingTexture != null)
+            lampsRoot.style.backgroundImage = new StyleBackground(startLightsHousingTexture);
+
+        if (speedBarPanel != null && speedoArcFrameTexture != null)
+            speedBarPanel.style.backgroundImage = new StyleBackground(speedoArcFrameTexture);
+
+        if (finishCardFrameTexture != null)
+        {
+            var frameBg = new StyleBackground(finishCardFrameTexture);
+            if (finishCard != null) finishCard.style.backgroundImage = frameBg;
+            if (pauseCard != null) pauseCard.style.backgroundImage = frameBg;
+        }
+
+        if (finishMedalImage != null)
+            finishMedalImage.scaleMode = ScaleMode.ScaleToFit;
 
         if (titleFont != null)
         {
@@ -283,6 +326,12 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (retryButton != null) retryButton.clicked += OnRetryClicked;
         if (nextButton != null) nextButton.clicked += OnNextClicked;
         if (homeButton != null) homeButton.clicked += OnHomeClicked;
+        if (stuckRestartButton != null)
+        {
+            stuckRestartButton.RegisterCallback<PointerDownEvent>(OnStuckPointerDown, TrickleDown.TrickleDown);
+            stuckRestartButton.RegisterCallback<PointerUpEvent>(OnStuckPointerUp, TrickleDown.TrickleDown);
+            stuckRestartButton.RegisterCallback<PointerLeaveEvent>(OnStuckPointerLeave);
+        }
         eventsBound = true;
     }
 
@@ -299,8 +348,19 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (retryButton != null) retryButton.clicked -= OnRetryClicked;
         if (nextButton != null) nextButton.clicked -= OnNextClicked;
         if (homeButton != null) homeButton.clicked -= OnHomeClicked;
+        if (stuckRestartButton != null)
+        {
+            stuckRestartButton.UnregisterCallback<PointerDownEvent>(OnStuckPointerDown, TrickleDown.TrickleDown);
+            stuckRestartButton.UnregisterCallback<PointerUpEvent>(OnStuckPointerUp, TrickleDown.TrickleDown);
+            stuckRestartButton.UnregisterCallback<PointerLeaveEvent>(OnStuckPointerLeave);
+        }
+        isHoldingRestartButton = false;
         eventsBound = false;
     }
+
+    void OnStuckPointerDown(PointerDownEvent evt) => isHoldingRestartButton = true;
+    void OnStuckPointerUp(PointerUpEvent evt) => isHoldingRestartButton = false;
+    void OnStuckPointerLeave(PointerLeaveEvent evt) => isHoldingRestartButton = false;
 
     // --- Screen State API ---
     public void ShowHome()
@@ -321,10 +381,13 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (pauseBackdrop != null) pauseBackdrop.style.display = DisplayStyle.None;
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
 
+        if (lampsRoot != null) lampsRoot.style.display = DisplayStyle.None;
         HideCountdown();
         HideSplitToast();
+        SetStuckPrompt(false, 0f);
+        SetDeltasVisible(false);
         SetSpeedBarVisible(false);
-        SetSpeedAndBoost(0f, 1f, 0f, false);
+        SetSpeedAndBoost(0f, 1f, 0f, false, false);
         SetPauseButtonVisible(false);
 
         if (driftCar != null)
@@ -360,7 +423,7 @@ public class DriftRacerGameUIController : MonoBehaviour
             {
                 lamps[i].style.backgroundColor = i < litLamps
                     ? activeLampColor
-                    : new Color(0.20f, 0.25f, 0.33f, 1f);
+                    : new Color(0.17f, 0.20f, 0.26f, 1f);
             }
         }
 
@@ -370,37 +433,95 @@ public class DriftRacerGameUIController : MonoBehaviour
             countdownLabel.style.display = string.IsNullOrEmpty(text) ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
+        SetDeltasVisible(false);
         HideSplitToast();
+        SetStuckPrompt(false, 0f);
     }
 
     public void HideCountdown()
     {
-        if (lampsRoot != null) lampsRoot.style.display = DisplayStyle.None;
         if (countdownLabel != null) countdownLabel.style.display = DisplayStyle.None;
+        // Keep the top gantry housing visible during the race with dimmed lenses (matching reference HUD)
+        for (int i = 0; i < lamps.Length; i++)
+        {
+            if (lamps[i] != null)
+                lamps[i].style.backgroundColor = new Color(0.14f, 0.17f, 0.23f, 0.92f);
+        }
     }
 
     public void SetRaceActiveHUD(bool active)
     {
         if (!active)
         {
-            HideCountdown();
+            if (lampsRoot != null) lampsRoot.style.display = DisplayStyle.None;
+            if (countdownLabel != null) countdownLabel.style.display = DisplayStyle.None;
             HideSplitToast();
-            SetSpeedAndBoost(0f, 1f, 0f, false);
+            SetStuckPrompt(false, 0f);
+            SetSpeedAndBoost(0f, 1f, 0f, false, false);
         }
 
+        SetDeltasVisible(active);
         SetSpeedBarVisible(active);
         SetPauseButtonVisible(active);
     }
 
-    public void UpdateHUD(string trackTag, string status, string best, string timer)
+    public void UpdateHUD(string status, string best, string timer, float? paceDelta = null, float? speedDelta = null)
     {
-        if (trackNameLabel != null) trackNameLabel.text = trackTag.ToUpper();
         if (statusLabel != null) statusLabel.text = status;
         if (bestLabel != null) bestLabel.text = best;
         if (timerLabel != null) timerLabel.text = timer;
+
+        if (paceDelta.HasValue && paceDeltaLabel != null)
+        {
+            float d = paceDelta.Value;
+            bool ahead = d <= 0f;
+            paceDeltaLabel.text = ahead ? $"{d:0.000}s" : $"+{d:0.000}s";
+            paceDeltaLabel.EnableInClassList("delta-ahead", ahead);
+            paceDeltaLabel.EnableInClassList("delta-behind", !ahead);
+        }
+
+        if (speedDelta.HasValue && speedDeltaLabel != null)
+        {
+            float s = speedDelta.Value;
+            bool fast = s >= 0f;
+            speedDeltaLabel.text = fast ? $"+{s:0} KPH" : $"{s:0} KPH";
+            speedDeltaLabel.EnableInClassList("delta-speed-fast", fast);
+            speedDeltaLabel.EnableInClassList("delta-speed-slow", !fast);
+        }
     }
 
-    public void SetSpeedAndBoost(float kph, float maxKph, float boostNormalized, bool isBoosting)
+    void BuildSpeedometerArcSegments()
+    {
+        speedSegments.Clear();
+        if (speedBarsContainer == null) return;
+        speedBarsContainer.Clear();
+
+        // Exact circle geometry matching SpeedoArcFrame.png (760x180, cx=380, cy=890, R=800, halfDeg=21.5)
+        const int segCount = 28;
+        const float cx = 380f;
+        const float cy = 890f;
+        const float radius = 800f;
+        const float halfDeg = 20.6f;
+
+        for (int i = 0; i < segCount; i++)
+        {
+            float frac = (i + 0.5f) / segCount;
+            float deg = -halfDeg + frac * (halfDeg * 2f);
+            float rad = (-90f + deg) * Mathf.Deg2Rad;
+            float px = cx + Mathf.Cos(rad) * radius;
+            float py = cy + Mathf.Sin(rad) * radius;
+
+            var seg = new VisualElement { pickingMode = PickingMode.Ignore };
+            seg.AddToClassList("speed-arc-seg");
+            seg.style.left = new Length(px - 8f, LengthUnit.Pixel);
+            seg.style.top = new Length(py - 11f, LengthUnit.Pixel);
+            seg.style.rotate = new Rotate(new Angle(deg, AngleUnit.Degree));
+            speedBarsContainer.Add(seg);
+            speedSegments.Add(seg);
+        }
+    }
+
+    public void SetSpeedAndBoost(float kph, float maxKph, float boostNormalized, bool isSliding, bool isBoosting)
     {
         if (speedValueLabel != null)
         {
@@ -408,16 +529,11 @@ public class DriftRacerGameUIController : MonoBehaviour
             speedValueLabel.EnableInClassList("speed-value-turbo", isBoosting);
         }
 
-        if (boostFill != null)
+        if (driftBadgeLabel != null)
         {
-            boostFill.style.width = Length.Percent(Mathf.Clamp01(boostNormalized) * 100f);
-            boostFill.EnableInClassList("boost-fill-turbo", isBoosting);
-        }
-
-        if (boostLabel != null)
-        {
-            boostLabel.text = isBoosting ? "TURBO!" : (boostNormalized >= 0.99f ? "BOOST READY" : "DRIFT BOOST");
-            boostLabel.EnableInClassList("boost-label-active", isBoosting || boostNormalized >= 0.99f);
+            driftBadgeLabel.text = isBoosting ? "TURBO" : "DRIFT";
+            driftBadgeLabel.EnableInClassList("drift-badge-turbo", isBoosting);
+            driftBadgeLabel.EnableInClassList("drift-badge-sliding", !isBoosting && (isSliding || boostNormalized > 0.25f));
         }
 
         int total = speedSegments.Count;
@@ -426,12 +542,16 @@ public class DriftRacerGameUIController : MonoBehaviour
         float ratio = maxKph > 0.01f ? Mathf.Clamp01(kph / maxKph) : 0f;
         int litCount = Mathf.RoundToInt(ratio * total);
 
+        // Highlight the top 3 lit segments yellow (or cyan during TURBO) just like the reference arc
+        int yellowStart = Mathf.Max(0, litCount - 3);
         for (int i = 0; i < total; i++)
         {
             var seg = speedSegments[i];
             bool lit = i < litCount;
-            bool peak = lit && (isBoosting || i >= total - 3);
-            seg.EnableInClassList("speed-seg-active", lit && !peak);
+            bool peak = lit && isBoosting;
+            bool high = lit && !peak && (i >= yellowStart && litCount >= 6);
+            seg.EnableInClassList("speed-seg-active", lit && !high && !peak);
+            seg.EnableInClassList("speed-seg-high", high);
             seg.EnableInClassList("speed-seg-peak", peak);
         }
     }
@@ -458,6 +578,18 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (splitToast != null) splitToast.style.display = DisplayStyle.None;
     }
 
+    public void SetStuckPrompt(bool visible, float holdProgress)
+    {
+        if (stuckPrompt != null)
+            stuckPrompt.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+
+        if (!visible)
+            isHoldingRestartButton = false;
+
+        if (stuckHoldFill != null)
+            stuckHoldFill.style.width = Length.Percent(Mathf.Clamp01(holdProgress) * 100f);
+    }
+
     public void ShowPause(bool visible, string trackLabel)
     {
         if (pauseBackdrop == null) return;
@@ -473,6 +605,8 @@ public class DriftRacerGameUIController : MonoBehaviour
         bool vsPbAhead,
         string trackLabel,
         string nextMedalGapText,
+        int driftScore,
+        int topSpeedKph,
         bool earnedBronze,
         bool earnedSilver,
         bool earnedGold)
@@ -480,26 +614,41 @@ public class DriftRacerGameUIController : MonoBehaviour
         SetRaceActiveHUD(false);
         ShowPause(false, string.Empty);
 
-        if (finishCard != null)
-            finishCard.EnableInClassList("finish-card-best", isNewBest);
-
         if (finishTitleLabel != null)
         {
-            finishTitleLabel.text = isNewBest ? "NEW BEST!" : "FINISHED";
+            finishTitleLabel.text = isNewBest ? "NEW BEST" : "FINISHED";
             finishTitleLabel.EnableInClassList("finish-title-best", isNewBest);
         }
 
-        if (finishTimeLabel != null) finishTimeLabel.text = finalTime;
+        if (finishSubtitleLabel != null)
+            finishSubtitleLabel.text = $"RACE COMPLETE · {trackLabel.ToUpper()}";
+
+        if (finishTimeLabel != null)
+            finishTimeLabel.text = finalTime;
+
+        Texture2D medalTex = earnedGold ? medalGoldTexture : earnedSilver ? medalSilverTexture : earnedBronze ? medalBronzeTexture : null;
+        if (finishMedalImage != null)
+        {
+            finishMedalImage.image = medalTex;
+            finishMedalImage.style.display = medalTex != null ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        if (finishMedalLabel != null)
+        {
+            finishMedalLabel.text = earnedGold ? "GOLD MEDAL" : earnedSilver ? "SILVER MEDAL" : earnedBronze ? "BRONZE MEDAL" : "NO MEDAL";
+            finishMedalLabel.EnableInClassList("finish-medal-silver", !earnedGold && earnedSilver);
+            finishMedalLabel.EnableInClassList("finish-medal-bronze", !earnedGold && !earnedSilver && earnedBronze);
+            finishMedalLabel.EnableInClassList("finish-medal-none", !earnedGold && !earnedSilver && !earnedBronze);
+        }
 
         if (finishPbLabel != null)
         {
-            finishPbLabel.text = vsPbText;
-            finishPbLabel.EnableInClassList("val-ahead", vsPbAhead);
-            finishPbLabel.EnableInClassList("val-behind", !vsPbAhead);
+            finishPbLabel.text = $"VS PB: {vsPbText}";
+            finishPbLabel.EnableInClassList("finish-pb-behind", !vsPbAhead);
         }
 
-        if (finishTrackLabel != null)
-            finishTrackLabel.text = trackLabel.ToUpper();
+        if (finishTelemetryLabel != null)
+            finishTelemetryLabel.text = $"DRIFT SCORE: {driftScore:N0} · TOP SPEED: {topSpeedKph} KPH";
 
         if (nextMedalGapLabel != null)
         {
@@ -507,45 +656,8 @@ public class DriftRacerGameUIController : MonoBehaviour
             nextMedalGapLabel.EnableInClassList("next-medal-gap-gold", earnedGold);
         }
 
-        bool topGold = earnedGold;
-        bool topSilver = !earnedGold && earnedSilver;
-        bool topBronze = !earnedGold && !earnedSilver && earnedBronze;
-
-        if (finishMedalLabel != null)
-        {
-            finishMedalLabel.text = topGold ? "GOLD" : topSilver ? "SILVER" : topBronze ? "BRONZE" : "NO MEDAL";
-            finishMedalLabel.EnableInClassList("medal-name-gold", topGold);
-            finishMedalLabel.EnableInClassList("medal-name-silver", topSilver);
-            finishMedalLabel.EnableInClassList("medal-name-bronze", topBronze);
-        }
-
-        if (medalBronze != null)
-        {
-            medalBronze.EnableInClassList("medal-bronze-earned", earnedBronze);
-            medalBronze.EnableInClassList("medal-top-earned", topBronze);
-        }
-        if (medalBronzeText != null)
-            medalBronzeText.EnableInClassList("medal-letter-earned", earnedBronze);
-
-        if (medalSilver != null)
-        {
-            medalSilver.EnableInClassList("medal-silver-earned", earnedSilver);
-            medalSilver.EnableInClassList("medal-top-earned", topSilver);
-        }
-        if (medalSilverText != null)
-            medalSilverText.EnableInClassList("medal-letter-earned", earnedSilver);
-
-        if (medalGold != null)
-        {
-            medalGold.EnableInClassList("medal-gold-earned", earnedGold);
-            medalGold.EnableInClassList("medal-top-earned", topGold);
-        }
-        if (medalGoldText != null)
-            medalGoldText.EnableInClassList("medal-letter-earned", earnedGold);
-
-        // Reflect SPACE shortcut on the recommended next action
-        if (retryLabel != null) retryLabel.text = earnedGold ? "RETRY (R)" : "RETRY (SPACE)";
-        if (nextLabel != null) nextLabel.text = earnedGold ? "NEXT (SPACE)" : "NEXT";
+        if (retryLabel != null) retryLabel.text = "RETRY";
+        if (nextLabel != null) nextLabel.text = "NEXT";
 
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.Flex;
     }
@@ -553,6 +665,13 @@ public class DriftRacerGameUIController : MonoBehaviour
     public void HideFinished()
     {
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
+    }
+
+    void SetDeltasVisible(bool visible)
+    {
+        DisplayStyle ds = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        if (paceDeltaLabel != null) paceDeltaLabel.style.display = ds;
+        if (speedDeltaLabel != null) speedDeltaLabel.style.display = ds;
     }
 
     void SetSpeedBarVisible(bool visible)
@@ -736,17 +855,17 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         if (soundLabel != null) soundLabel.text = isMuted ? "MUTED" : "SOUND";
         if (soundButton != null) soundButton.EnableInClassList("is-muted", isMuted);
-        if (soundIcon != null)
+        if (soundIconEl != null)
         {
             Texture2D tex = isMuted ? soundMutedIcon : soundOnIcon;
             if (tex != null)
             {
-                soundIcon.style.backgroundImage = new StyleBackground(tex);
-                soundIcon.style.display = DisplayStyle.Flex;
+                soundIconEl.style.backgroundImage = new StyleBackground(tex);
+                soundIconEl.style.display = DisplayStyle.Flex;
             }
             else
             {
-                soundIcon.style.display = isMuted ? DisplayStyle.None : DisplayStyle.Flex;
+                soundIconEl.style.display = isMuted ? DisplayStyle.None : DisplayStyle.Flex;
             }
         }
     }
