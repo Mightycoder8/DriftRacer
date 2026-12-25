@@ -42,9 +42,17 @@ public class RaceManager : MonoBehaviour
     private bool isPaused;
     private bool raceFinished;
     private bool lastRunEarnedGold;
+    private bool wasBoostingLastFrame;
+    private bool hasActiveChallenge;
+    private float challengeTargetTime;
     private int totalCheckpoints;
+    private int currentLap = 1;
+    private int totalLaps = 1;
 
     public bool IsRaceActive => raceActive;
+    public bool HasActiveChallenge => hasActiveChallenge;
+    public float ChallengeTargetTime => challengeTargetTime;
+    public float LastFinishedTime => elapsedTime;
 
     private readonly HashSet<GameObject> passedCheckpoints = new HashSet<GameObject>();
     private float[] currentRunSplits;
@@ -104,10 +112,38 @@ public class RaceManager : MonoBehaviour
 
     void Start()
     {
+        // Check if opened in WebGL via a shared #c=... friend challenge link -> open directly in Compete mode
+        string launchHash = ChallengeCodec.GetLaunchUrlHash();
+        if (!string.IsNullOrEmpty(launchHash) && LoadChallengeFromLink(launchHash, out string summary))
+        {
+            if (gameUI != null)
+            {
+                gameUI.ShowCompeteChallengeLoaded(summary);
+                if (raceAudio != null)
+                    raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Home);
+                return;
+            }
+        }
+
         if (gameUI == null)
+        {
             StartRace();
+        }
         else
+        {
             StopCarImmediate();
+            if (raceAudio != null)
+                raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Home);
+        }
+    }
+
+    string GetProgressKeySuffix()
+    {
+        if (trackGenerator == null) return "0";
+        int laps = Mathf.Max(1, trackGenerator.TargetLaps);
+        if (trackGenerator.IsCustomTrack)
+            return $"C{trackGenerator.CurrentTrackSeed}_L{laps}_P{trackGenerator.LastCheckpointCount}";
+        return laps > 1 ? $"{trackGenerator.currentLevel}_L{laps}" : $"{trackGenerator.currentLevel}";
     }
 
     void LoadTrackProgress()
@@ -118,7 +154,7 @@ public class RaceManager : MonoBehaviour
             return;
         }
 
-        string key = $"{BestTimeKeyPrefix}{trackGenerator.currentLevel}";
+        string key = $"{BestTimeKeyPrefix}{GetProgressKeySuffix()}";
         currentTrackBest = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key, float.MaxValue) : float.MaxValue;
     }
 
@@ -126,9 +162,9 @@ public class RaceManager : MonoBehaviour
     {
         if (trackGenerator == null) return;
 
-        int level = trackGenerator.currentLevel;
-        string timeKey = $"{BestTimeKeyPrefix}{level}";
-        string medalKey = $"{BestMedalKeyPrefix}{level}";
+        string suffix = GetProgressKeySuffix();
+        string timeKey = $"{BestTimeKeyPrefix}{suffix}";
+        string medalKey = $"{BestMedalKeyPrefix}{suffix}";
 
         float savedBest = PlayerPrefs.HasKey(timeKey) ? PlayerPrefs.GetFloat(timeKey, float.MaxValue) : float.MaxValue;
         if (bestTime < savedBest)
@@ -165,7 +201,10 @@ public class RaceManager : MonoBehaviour
             ghostRunner.CancelRun();
 
         if (raceAudio != null)
+        {
             raceAudio.StopLoopsImmediate();
+            raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Home);
+        }
 
         if (arcadeJuice != null)
             arcadeJuice.ResetJuice();
@@ -174,13 +213,146 @@ public class RaceManager : MonoBehaviour
         enabled = false;
     }
 
-    /// <summary>Called behind the black wipe when PLAY is clicked from Home.</summary>
+    /// <summary>Called behind the black wipe when PLAY is clicked from Home (always normal campaign mode).</summary>
     public void StartRaceFromHome()
     {
+        ClearPreviewCamera(true);
+        hasActiveChallenge = false;
+        challengeTargetTime = 0f;
+        if (ghostRunner != null)
+            ghostRunner.ClearChallengeGhost();
+
         if (trackGenerator != null)
-            trackGenerator.RebuildCurrentLevel();
+        {
+            if (trackGenerator.IsCustomTrack)
+                trackGenerator.GenerateNewLevel(trackGenerator.currentLevel);
+            else
+                trackGenerator.RebuildCurrentLevel();
+        }
+
         LoadTrackProgress();
         StartRace();
+    }
+
+    /// <summary>Generates a deterministic Compete circuit and frames the full track for live preview.</summary>
+    public void PreviewCustomTrack(int seed, int laps, int checkpoints)
+    {
+        StopAllCoroutines();
+        Time.timeScale = 1f;
+        raceActive = false;
+        raceFinished = false;
+        isPaused = false;
+        hasActiveChallenge = false;
+        challengeTargetTime = 0f;
+        bestSplits = null;
+
+        if (ghostRunner != null)
+        {
+            ghostRunner.ClearGhost();
+            ghostRunner.ClearChallengeGhost();
+        }
+
+        StopCarImmediate();
+
+        if (trackGenerator != null)
+        {
+            trackGenerator.GenerateCustomTrack(seed, laps, checkpoints);
+            FramePreviewCamera();
+        }
+    }
+
+    /// <summary>Starts racing the currently previewed Compete or Challenge track immediately.</summary>
+    public void StartPreviewedCompeteRace()
+    {
+        ClearPreviewCamera(true);
+        LoadTrackProgress();
+        StartRace();
+    }
+
+    /// <summary>Exits Compete preview and restores normal campaign track & car camera.</summary>
+    public void ExitCompetePreview()
+    {
+        ClearPreviewCamera(true);
+        hasActiveChallenge = false;
+        challengeTargetTime = 0f;
+        if (ghostRunner != null)
+            ghostRunner.ClearChallengeGhost();
+
+        if (trackGenerator != null && trackGenerator.IsCustomTrack)
+            trackGenerator.GenerateNewLevel(trackGenerator.currentLevel);
+    }
+
+    /// <summary>Decodes a friend's shared #c=... link, rebuilds the exact track, and loads their ghost.</summary>
+    public bool LoadChallengeFromLink(string urlOrCode, out string summary)
+    {
+        summary = string.Empty;
+        if (!ChallengeCodec.TryDecode(urlOrCode, out var data))
+            return false;
+
+        StopAllCoroutines();
+        Time.timeScale = 1f;
+        raceActive = false;
+        raceFinished = false;
+        isPaused = false;
+        bestSplits = null;
+
+        if (ghostRunner != null)
+        {
+            ghostRunner.ClearGhost();
+            ghostRunner.SetChallengeGhost(data.ghostSamples);
+        }
+
+        hasActiveChallenge = true;
+        challengeTargetTime = data.targetTime;
+
+        if (trackGenerator != null)
+        {
+            if (data.isCustomTrack)
+                trackGenerator.GenerateCustomTrack(data.seedOrLevel, data.laps, data.checkpoints);
+            else
+                trackGenerator.GenerateNewLevel(data.seedOrLevel);
+            FramePreviewCamera();
+        }
+
+        summary = $"BEAT {FormatTime(data.targetTime)} ({data.laps} LAP{(data.laps > 1 ? "S" : "")}, {data.checkpoints} CPs)";
+        return true;
+    }
+
+    /// <summary>Encodes the current track + just-completed car ghost into a shareable challenge URL.</summary>
+    public string BuildShareChallengeUrl()
+    {
+        if (trackGenerator == null) return ChallengeCodec.DefaultWebBaseUrl;
+
+        var ghostSamples = ghostRunner != null
+            ? ghostRunner.GetLastFinishedRecordingCopy()
+            : new List<GhostRunner.Sample>();
+
+        var payload = new ChallengeCodec.ChallengeData
+        {
+            isCustomTrack = trackGenerator.IsCustomTrack,
+            seedOrLevel = trackGenerator.IsCustomTrack ? trackGenerator.CurrentTrackSeed : trackGenerator.currentLevel,
+            laps = Mathf.Max(1, totalLaps),
+            checkpoints = Mathf.Max(1, totalCheckpoints),
+            targetTime = elapsedTime,
+            ghostSamples = ghostSamples
+        };
+
+        return ChallengeCodec.BuildShareUrl(payload);
+    }
+
+    void FramePreviewCamera()
+    {
+        if (trackGenerator == null) return;
+        var camFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow2D>() : null;
+        if (camFollow != null)
+            camFollow.SetPreviewBounds(trackGenerator.TrackBounds, 0.28f);
+    }
+
+    void ClearPreviewCamera(bool snap)
+    {
+        var camFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow2D>() : null;
+        if (camFollow != null)
+            camFollow.ClearPreviewMode(snap);
     }
 
     public void StartRace()
@@ -202,13 +374,24 @@ public class RaceManager : MonoBehaviour
         isPaused = false;
         raceFinished = false;
         lastRunEarnedGold = false;
+        wasBoostingLastFrame = false;
         passedCheckpoints.Clear();
 
+        totalLaps = trackGenerator != null ? Mathf.Max(1, trackGenerator.TargetLaps) : 1;
+        currentLap = 1;
+
         if (ghostRunner != null)
+        {
             ghostRunner.CancelRun();
+            if (trackGenerator != null && trackGenerator.GoldGhostSamples != null)
+                ghostRunner.SetGoldPaceGhost(trackGenerator.GoldGhostSamples);
+        }
 
         if (raceAudio != null)
+        {
             raceAudio.StopLoopsImmediate();
+            raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Countdown);
+        }
 
         if (arcadeJuice != null)
             arcadeJuice.ResetJuice();
@@ -218,7 +401,7 @@ public class RaceManager : MonoBehaviour
             carController.autoAccelerate = true;
 
         totalCheckpoints = trackGenerator != null ? trackGenerator.LastCheckpointCount : 0;
-        currentRunSplits = new float[Mathf.Max(0, totalCheckpoints)];
+        currentRunSplits = new float[Mathf.Max(0, totalCheckpoints * totalLaps)];
 
         if (hud != null)
         {
@@ -265,10 +448,23 @@ public class RaceManager : MonoBehaviour
             gameUI.SetCountdown("GO!", 3, lampGoColor);
             gameUI.SetRaceActiveHUD(true);
         }
-        if (raceAudio != null) raceAudio.PlayGo();
+        if (raceAudio != null)
+        {
+            raceAudio.PlayGo();
+            raceAudio.PlayCrowdCheer(0.55f);
+            raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Racing, 0.25f, false, false, currentLap >= totalLaps && totalLaps > 1);
+        }
+
+        if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+            trackGenerator.ActiveCrowd.TriggerCheer(0.85f);
 
         raceActive = true;
-        if (ghostRunner != null) ghostRunner.BeginRun();
+        if (ghostRunner != null)
+        {
+            // Chase Gold Pace Ghost until the player records a PB faster than Gold, then chase Cyan PB Ghost!
+            bool preferPb = ghostRunner.HasBestGhost && trackGenerator != null && currentTrackBest <= trackGenerator.GoldTime;
+            ghostRunner.BeginRun(preferPb);
+        }
 
         if (carController != null)
         {
@@ -341,10 +537,16 @@ public class RaceManager : MonoBehaviour
         if (ghostRunner != null)
             ghostRunner.TickReplay(elapsedTime);
 
+        if (isBoosting && !wasBoostingLastFrame && trackGenerator != null && trackGenerator.ActiveCrowd != null)
+            trackGenerator.ActiveCrowd.TriggerCheer(0.65f);
+        wasBoostingLastFrame = isBoosting;
+
         if (raceAudio != null && carController != null)
         {
             float speedRatio = carController.maxSpeed > 0.01f ? carController.CurrentSpeed / carController.maxSpeed : 0f;
+            bool isFinalLap = totalLaps > 1 && currentLap >= totalLaps;
             raceAudio.UpdateCarLoops(true, speedRatio, carController.IsSliding);
+            raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Racing, speedRatio, carController.IsSliding, isBoosting, isFinalLap);
         }
 
         if (splitToastTimer > 0f)
@@ -409,7 +611,7 @@ public class RaceManager : MonoBehaviour
         {
             if (passedCheckpoints.Add(other.gameObject))
             {
-                int splitIdx = passedCheckpoints.Count - 1;
+                int splitIdx = (currentLap - 1) * totalCheckpoints + (passedCheckpoints.Count - 1);
                 if (currentRunSplits != null && splitIdx >= 0 && splitIdx < currentRunSplits.Length)
                 {
                     currentRunSplits[splitIdx] = elapsedTime;
@@ -425,6 +627,9 @@ public class RaceManager : MonoBehaviour
                     if (raceAudio != null)
                         raceAudio.PlaySplit(delta <= 0f);
 
+                    if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+                        trackGenerator.ActiveCrowd.TriggerCheer(delta <= 0f ? 0.85f : 0.40f);
+
                     var gateVisual = other.GetComponent<CheckpointGateVisual>();
                     if (gateVisual != null)
                         gateVisual.Flash(delta <= 0f);
@@ -435,7 +640,33 @@ public class RaceManager : MonoBehaviour
         else if (other.CompareTag("Finish"))
         {
             if (totalCheckpoints > 0 && passedCheckpoints.Count >= totalCheckpoints)
-                FinishRace();
+            {
+                if (currentLap < totalLaps)
+                {
+                    currentLap++;
+                    passedCheckpoints.Clear();
+
+                    bool isFinalLap = currentLap >= totalLaps;
+                    if (gameUI != null)
+                    {
+                        gameUI.ShowLapBanner(currentLap, totalLaps);
+                        splitToastTimer = splitToastDuration * 1.2f;
+                    }
+                    if (raceAudio != null)
+                    {
+                        raceAudio.PlayLapComplete(isFinalLap);
+                        raceAudio.PlayCrowdCheer(isFinalLap ? 0.90f : 0.65f);
+                    }
+                    if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+                        trackGenerator.ActiveCrowd.TriggerCheer(isFinalLap ? 1.45f : 1.05f);
+
+                    UpdateStatusUI();
+                }
+                else
+                {
+                    FinishRace();
+                }
+            }
         }
     }
 
@@ -479,7 +710,12 @@ public class RaceManager : MonoBehaviour
         {
             raceAudio.StopLoopsImmediate();
             raceAudio.PlayFinish(isNewBest);
+            raceAudio.PlayCrowdCheer(isNewBest ? 1.0f : 0.78f);
+            raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Finished);
         }
+
+        if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+            trackGenerator.ActiveCrowd.TriggerCheer(isNewBest ? 1.8f : 1.35f);
 
         if (isNewBest)
         {
@@ -505,7 +741,13 @@ public class RaceManager : MonoBehaviour
 
         string vsPbText;
         bool vsPbAhead;
-        if (!hadPreviousBest)
+        if (hasActiveChallenge && challengeTargetTime > 0.01f)
+        {
+            float diff = elapsedTime - challengeTargetTime;
+            vsPbAhead = diff <= 0f;
+            vsPbText = vsPbAhead ? $"RIVAL {diff:0.000}s" : $"RIVAL +{diff:0.000}s";
+        }
+        else if (!hadPreviousBest)
         {
             vsPbText = "NEW PB";
             vsPbAhead = true;
@@ -521,8 +763,11 @@ public class RaceManager : MonoBehaviour
             vsPbAhead = false;
         }
 
-        string nextMedalGapText = BuildNextMedalGapText(earnedBronze, earnedSilver, earnedGold);
+        string nextMedalGapText = hasActiveChallenge && challengeTargetTime > 0.01f
+            ? (elapsedTime <= challengeTargetTime ? "CHALLENGE BEATEN! SHARE YOUR REMATCH!" : $"BEAT {FormatTime(challengeTargetTime)} TO WIN CHALLENGE")
+            : BuildNextMedalGapText(earnedBronze, earnedSilver, earnedGold);
         string trackLabel = GetFormattedTrackLabel();
+        bool celebrateTitle = (hasActiveChallenge && challengeTargetTime > 0.01f) ? (elapsedTime <= challengeTargetTime) : isNewBest;
 
         if (hud != null)
         {
@@ -542,9 +787,10 @@ public class RaceManager : MonoBehaviour
 
         if (gameUI != null)
         {
+            bool isCompeteRun = hasActiveChallenge || (trackGenerator != null && trackGenerator.IsCustomTrack);
             gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(elapsedTime));
             gameUI.ShowFinished(
-                isNewBest,
+                celebrateTitle,
                 FormatTime(elapsedTime),
                 vsPbText,
                 vsPbAhead,
@@ -554,7 +800,8 @@ public class RaceManager : MonoBehaviour
                 Mathf.RoundToInt(topSpeedKph),
                 earnedBronze,
                 earnedSilver,
-                earnedGold
+                earnedGold,
+                isCompeteRun
             );
         }
     }
@@ -609,6 +856,7 @@ public class RaceManager : MonoBehaviour
         {
             raceAudio.PlayUiClick();
             raceAudio.UpdateCarLoops(false, 0f, false);
+            raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Paused);
         }
         if (hud != null)
             hud.ShowPause(true, GetFormattedTrackLabel());
@@ -641,10 +889,27 @@ public class RaceManager : MonoBehaviour
         Time.timeScale = 1f;
         if (raceAudio != null) raceAudio.PlayUiClick();
         bestSplits = null;
-        if (ghostRunner != null) ghostRunner.ClearGhost();
+        hasActiveChallenge = false;
+        challengeTargetTime = 0f;
+        if (ghostRunner != null)
+        {
+            ghostRunner.ClearGhost();
+            ghostRunner.ClearChallengeGhost();
+        }
 
         if (trackGenerator != null)
-            trackGenerator.GenerateNewLevel(trackGenerator.currentLevel + 1);
+        {
+            if (trackGenerator.IsCustomTrack)
+            {
+                int nextSeed = UnityEngine.Random.Range(100000, 999999);
+                int cps = trackGenerator.CustomCheckpointOverride > 0 ? trackGenerator.CustomCheckpointOverride : 5;
+                trackGenerator.GenerateCustomTrack(nextSeed, trackGenerator.TargetLaps, cps);
+            }
+            else
+            {
+                trackGenerator.GenerateNewLevel(trackGenerator.currentLevel + 1);
+            }
+        }
 
         LoadTrackProgress();
         StartRace();
@@ -673,7 +938,7 @@ public class RaceManager : MonoBehaviour
             gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(elapsedTime));
     }
 
-    string GetTopLeftStatusString() => $"1/1  |  CP {passedCheckpoints.Count}/{totalCheckpoints}";
+    string GetTopLeftStatusString() => $"{currentLap}/{totalLaps}  |  CP {passedCheckpoints.Count}/{totalCheckpoints}";
 
     float GetTargetLapTime()
     {
@@ -683,6 +948,8 @@ public class RaceManager : MonoBehaviour
 
     string GetBestString()
     {
+        if (hasActiveChallenge && challengeTargetTime > 0.01f)
+            return $"RIVAL: {FormatTime(challengeTargetTime)}";
         if (currentTrackBest < float.MaxValue)
             return $"PB: {FormatTime(currentTrackBest)}";
         float gold = trackGenerator != null ? trackGenerator.GoldTime : 16f;
@@ -692,7 +959,10 @@ public class RaceManager : MonoBehaviour
     string GetFormattedTrackLabel()
     {
         if (trackGenerator == null) return "LEVEL 1: TRACK";
-        return $"LEVEL {trackGenerator.currentLevel + 1}: {trackGenerator.CurrentTrackName}";
+        string lapSuffix = totalLaps > 1 ? $" · {totalLaps} LAPS" : string.Empty;
+        if (trackGenerator.IsCustomTrack)
+            return $"CUSTOM: {trackGenerator.CurrentTrackName}{lapSuffix}";
+        return $"LEVEL {trackGenerator.currentLevel + 1}: {trackGenerator.CurrentTrackName}{lapSuffix}";
     }
 
     float GetMaxDisplayKph()

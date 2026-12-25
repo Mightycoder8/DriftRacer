@@ -18,6 +18,7 @@ public class TrackGenerator : MonoBehaviour
 
     [Header("Trackside Atmosphere")]
     public bool spawnAtmosphereProps = true;
+    public bool spawnCrowdAndGrandstands = true;
     public Color runoffColor = new Color(0.075f, 0.102f, 0.165f, 1f);
     public Color arenaGridColor = new Color(0.15f, 0.20f, 0.30f, 0.24f);
 
@@ -34,14 +35,29 @@ public class TrackGenerator : MonoBehaviour
     public float fallbackAcceleration = 20f;
 
     public string CurrentTrackName { get; private set; }
+    public bool IsCustomTrack { get; private set; }
+    public int CurrentTrackSeed { get; private set; }
+    public int CustomCheckpointOverride { get; private set; } = -1;
+    public int TargetLaps { get; private set; } = 1;
     public int LastCheckpointCount { get; private set; }
     public float IdealLapTime { get; private set; }
     public float GoldTime { get; private set; }
     public float SilverTime { get; private set; }
     public float BronzeTime { get; private set; }
     public float[] CheckpointIdealTimes { get; private set; }
+    public List<GhostRunner.Sample> GoldGhostSamples { get; private set; }
+    public CrowdAnimator ActiveCrowd { get; private set; }
     public List<Vector3> CenterPoints { get; private set; }
+    public Bounds TrackBounds { get; private set; }
     public float TotalLength { get; private set; }
+
+    public static int GetLapsForLevel(int levelIndex)
+    {
+        int humanLevel = Mathf.Max(1, levelIndex + 1);
+        if (humanLevel % 10 == 0) return 3; // Every 10th level: 3-Lap Grand Prix
+        if (humanLevel % 5 == 0) return 2;  // Every 5th level: 2-Lap Sprint
+        return 1;
+    }
 
     private struct SplineTrack
     {
@@ -101,6 +117,7 @@ public class TrackGenerator : MonoBehaviour
     private Sprite chevronSprite;
     private Sprite glowSprite;
     private Sprite gridBoxSprite;
+    private Sprite spectatorSprite;
 
     void Awake()
     {
@@ -131,6 +148,10 @@ public class TrackGenerator : MonoBehaviour
     public int GenerateNewLevel(int levelIndex)
     {
         currentLevel = Mathf.Max(0, levelIndex);
+        IsCustomTrack = false;
+        CurrentTrackSeed = 0;
+        CustomCheckpointOverride = -1;
+        TargetLaps = GetLapsForLevel(currentLevel);
 
         if (currentLevel < starterTracks.Length)
         {
@@ -139,38 +160,79 @@ public class TrackGenerator : MonoBehaviour
         }
         else
         {
-            string prefix = endlessPrefixes[Random.Range(0, endlessPrefixes.Length)];
+            int seed = 10000 + currentLevel * 7919;
+            var rng = new System.Random(seed);
+            string prefix = endlessPrefixes[rng.Next(endlessPrefixes.Length)];
             CurrentTrackName = $"{prefix} #{currentLevel + 1}";
-            currentControlPoints = GenerateEndlessCircuit(currentLevel);
+            CurrentTrackSeed = seed;
+            currentControlPoints = GenerateDeterministicCircuit(seed, currentLevel - starterTracks.Length);
         }
+
+        return BuildSmoothTrack(currentControlPoints);
+    }
+
+    /// <summary>Generates a 100% deterministic shareable circuit for Compete mode & Challenge links.
+    /// Higher checkpoint counts produce longer, wider, more complex endurance circuits.</summary>
+    public int GenerateCustomTrack(int seed, int laps, int checkpoints)
+    {
+        IsCustomTrack = true;
+        CurrentTrackSeed = seed;
+        TargetLaps = Mathf.Clamp(laps, 1, 5);
+        CustomCheckpointOverride = Mathf.Clamp(checkpoints, 1, 20);
+
+        var rng = new System.Random(seed);
+        string prefix = endlessPrefixes[rng.Next(endlessPrefixes.Length)];
+        int displayCode = Mathf.Abs(seed % 900) + 100;
+        CurrentTrackName = $"{prefix} #{displayCode}";
+        currentControlPoints = GenerateDeterministicCircuit(seed, rng.Next(0, 6), CustomCheckpointOverride);
 
         return BuildSmoothTrack(currentControlPoints);
     }
 
     public int RebuildCurrentLevel()
     {
+        if (IsCustomTrack)
+            return GenerateCustomTrack(CurrentTrackSeed, TargetLaps, CustomCheckpointOverride > 0 ? CustomCheckpointOverride : 5);
+
         if (currentControlPoints == null || currentControlPoints.Length == 0)
             return GenerateNewLevel(currentLevel);
 
         return BuildSmoothTrack(currentControlPoints);
     }
 
-    Vector2[] GenerateEndlessCircuit(int level)
+    Vector2[] GenerateDeterministicCircuit(int seed, int difficultyTier, int checkpointCount = 5)
     {
-        int extraDifficulty = level - starterTracks.Length;
-        int pointCount = Mathf.Clamp(10 + extraDifficulty / 2, 10, 16);
+        var rng = new System.Random(seed ^ 0x5A3C91);
+        int extra = Mathf.Clamp(difficultyTier, 0, 8);
+        int cps = Mathf.Clamp(checkpointCount, 1, 20);
 
-        float baseRadius = Mathf.Clamp(9.0f + extraDifficulty * 0.25f, 9.0f, 12.5f);
-        float maxWobble = Mathf.Clamp(2.0f + extraDifficulty * 0.18f, 2.0f, 3.6f);
+        // Scale circuit size, radius, and corner count smoothly with checkpoint count
+        float cpNorm = Mathf.Clamp01((cps - 3f) / 17f); // 0 at 3 CPs -> 1 at 20 CPs
+        int cpExtraPoints = Mathf.RoundToInt(Mathf.Lerp(-1f, 11f, cpNorm));
+        int pointCount = Mathf.Clamp(10 + rng.Next(0, 3) + extra / 4 + cpExtraPoints, 8, 24);
+
+        float sizeScale = Mathf.Lerp(0.84f, 2.05f, cpNorm);
+        float baseRadius = (9.2f + (float)rng.NextDouble() * 1.8f) * sizeScale;
+        float maxWobble = (2.1f + (float)rng.NextDouble() * 1.2f) * Mathf.Lerp(0.85f, 2.25f, cpNorm);
+        float aspectX = 1.14f + (float)rng.NextDouble() * 0.28f;
+
+        // Add subtle multi-lobe harmonic waves on larger circuits so big tracks stay twisty & fun
+        float lobeAmp = baseRadius * Mathf.Lerp(0.06f, 0.22f, cpNorm);
+        int lobeFreq = rng.Next(2, 5);
+        float lobePhase = (float)(rng.NextDouble() * Mathf.PI * 2.0);
 
         Vector2[] pts = new Vector2[pointCount];
         float angleStep = Mathf.PI * 2f / pointCount;
+        float phaseOffset = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+        float minSafeRadius = Mathf.Max(6.2f, baseRadius * 0.50f);
 
         for (int i = 0; i < pointCount; i++)
         {
-            float angle = -i * angleStep;
-            float r = Mathf.Max(6.5f, baseRadius + Random.Range(-maxWobble, maxWobble));
-            pts[i] = new Vector2(Mathf.Cos(angle) * r * 1.25f, Mathf.Sin(angle) * r);
+            float angle = phaseOffset - i * angleStep;
+            float wobble = (float)(rng.NextDouble() * 2.0 - 1.0) * maxWobble;
+            float lobe = Mathf.Sin(i * angleStep * lobeFreq + lobePhase) * lobeAmp;
+            float r = Mathf.Max(minSafeRadius, baseRadius + wobble + lobe);
+            pts[i] = new Vector2(Mathf.Cos(angle) * r * aspectX, Mathf.Sin(angle) * r);
         }
 
         Vector2[] smoothed = new Vector2[pointCount];
@@ -192,7 +254,10 @@ public class TrackGenerator : MonoBehaviour
             trackContainer.gameObject.SetActive(false);
             Destroy(trackContainer.gameObject);
         }
-        trackContainer = new GameObject($"Track_{currentLevel + 1}_{CurrentTrackName}").transform;
+        ActiveCrowd = null;
+        if (!IsCustomTrack)
+            TargetLaps = GetLapsForLevel(currentLevel);
+        trackContainer = new GameObject($"Track_{(IsCustomTrack ? CurrentTrackSeed : currentLevel + 1)}_{CurrentTrackName}").transform;
 
         List<Vector3> centerPoints = new List<Vector3>();
         int n = controlPoints.Length;
@@ -261,6 +326,11 @@ public class TrackGenerator : MonoBehaviour
         CenterPoints = centerPoints;
         TotalLength = totalLength;
 
+        Bounds b = new Bounds(centerPoints[0], Vector3.zero);
+        for (int i = 1; i < ptCount; i++) b.Encapsulate(centerPoints[i]);
+        b.Expand(new Vector3(trackWidth * 2.2f + 6f, trackWidth * 2.2f + 6f, 0f));
+        TrackBounds = b;
+
         if (spawnAtmosphereProps)
         {
             CreateArenaGrid(centerPoints);
@@ -310,7 +380,7 @@ public class TrackGenerator : MonoBehaviour
         PositionCar(startPos, startDir);
 
         // Checkpoints evenly spaced along the loop with subtle floor timing strip + side pylons
-        int checkpointTotal = 5;
+        int checkpointTotal = CustomCheckpointOverride > 0 ? CustomCheckpointOverride : 5;
         int step = Mathf.Max(1, ptCount / (checkpointTotal + 1));
         int[] checkpointIndices = new int[checkpointTotal];
 
@@ -335,7 +405,7 @@ public class TrackGenerator : MonoBehaviour
                 AttachCheckpointVisual(cp.transform, halfRoad);
         }
 
-        // Part 1: Curvature-aware realistic medal calibration
+        // Part 1: Curvature-aware realistic medal calibration (+ Multi-Lap & Gold Pace Ghost)
         CalibrateMedalTimes(centerPoints, checkpointIndices);
 
         LastCheckpointCount = checkpointTotal;
@@ -348,13 +418,16 @@ public class TrackGenerator : MonoBehaviour
     void CalibrateMedalTimes(List<Vector3> pts, int[] checkpointIndices)
     {
         int m = pts.Count;
+        int laps = Mathf.Max(1, TargetLaps);
+        GoldGhostSamples = new List<GhostRunner.Sample>();
+
         if (m < 4)
         {
-            IdealLapTime = 10f;
-            GoldTime = 10.4f;
-            SilverTime = 11.65f;
-            BronzeTime = 12.90f;
-            CheckpointIdealTimes = new float[checkpointIndices.Length];
+            IdealLapTime = 10f * laps;
+            GoldTime = 10.4f * laps;
+            SilverTime = 11.65f * laps;
+            BronzeTime = 12.90f * laps;
+            CheckpointIdealTimes = new float[checkpointIndices.Length * laps];
             return;
         }
 
@@ -398,49 +471,116 @@ public class TrackGenerator : MonoBehaviour
             targetSpeeds[i] = Mathf.Clamp(cornerSpeed, maxSpeed * 0.52f, maxSpeed * 1.03f);
         }
 
-        // Forward standing-start acceleration pass (v[0] = 0)
-        float[] simSpeeds = new float[m];
-        simSpeeds[0] = 0f;
+        const float brakingDecel = 24f;
+
+        // Lap 1: Forward standing-start acceleration pass (v[0] = 0) + backward braking lookahead
+        float[] simSpeedsLap1 = new float[m];
+        simSpeedsLap1[0] = 0f;
         for (int i = 1; i < m; i++)
         {
-            float effAccel = Mathf.Max(4f, accel - linearDamping * simSpeeds[i - 1]);
-            float reachable = Mathf.Sqrt(simSpeeds[i - 1] * simSpeeds[i - 1] + 2f * effAccel * segLengths[i - 1]);
-            simSpeeds[i] = Mathf.Min(targetSpeeds[i], reachable);
+            float effAccel = Mathf.Max(4f, accel - linearDamping * simSpeedsLap1[i - 1]);
+            float reachable = Mathf.Sqrt(simSpeedsLap1[i - 1] * simSpeedsLap1[i - 1] + 2f * effAccel * segLengths[i - 1]);
+            simSpeedsLap1[i] = Mathf.Min(targetSpeeds[i], reachable);
         }
-
-        // Backward braking/lookahead pass so tight hairpins slow down realistically on entry
-        const float brakingDecel = 24f;
         for (int i = m - 2; i >= 1; i--)
         {
-            float entryCap = Mathf.Sqrt(simSpeeds[i + 1] * simSpeeds[i + 1] + 2f * brakingDecel * segLengths[i]);
-            simSpeeds[i] = Mathf.Min(simSpeeds[i], entryCap);
+            float entryCap = Mathf.Sqrt(simSpeedsLap1[i + 1] * simSpeedsLap1[i + 1] + 2f * brakingDecel * segLengths[i]);
+            simSpeedsLap1[i] = Mathf.Min(simSpeedsLap1[i], entryCap);
         }
 
-        float[] cumulativeTime = new float[m + 1];
-        cumulativeTime[0] = 0f;
+        float[] lap1CumTime = new float[m + 1];
+        lap1CumTime[0] = 0f;
         for (int i = 0; i < m; i++)
         {
-            float nextV = i + 1 < m ? simSpeeds[i + 1] : simSpeeds[m - 1];
-            float vAvg = Mathf.Max(2.5f, 0.5f * (simSpeeds[i] + nextV));
-            cumulativeTime[i + 1] = cumulativeTime[i] + (segLengths[i] / vAvg);
+            float nextV = i + 1 < m ? simSpeedsLap1[i + 1] : simSpeedsLap1[m - 1];
+            float vAvg = Mathf.Max(2.5f, 0.5f * (simSpeedsLap1[i] + nextV));
+            lap1CumTime[i + 1] = lap1CumTime[i] + (segLengths[i] / vAvg);
         }
 
-        IdealLapTime = cumulativeTime[m];
+        // Flying lap (Laps 2..N): circular steady-state acceleration & braking across the start/finish straight
+        float[] simSpeedsFlying = new float[m];
+        for (int i = 0; i < m; i++) simSpeedsFlying[i] = targetSpeeds[i];
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int i = 0; i < m; i++)
+            {
+                int prev = (i - 1 + m) % m;
+                float effAccel = Mathf.Max(4f, accel - linearDamping * simSpeedsFlying[prev]);
+                float reachable = Mathf.Sqrt(simSpeedsFlying[prev] * simSpeedsFlying[prev] + 2f * effAccel * segLengths[prev]);
+                simSpeedsFlying[i] = Mathf.Min(simSpeedsFlying[i], reachable);
+            }
+            for (int i = m - 1; i >= 0; i--)
+            {
+                int next = (i + 1) % m;
+                float entryCap = Mathf.Sqrt(simSpeedsFlying[next] * simSpeedsFlying[next] + 2f * brakingDecel * segLengths[i]);
+                simSpeedsFlying[i] = Mathf.Min(simSpeedsFlying[i], entryCap);
+            }
+        }
+
+        float[] flyingCumTime = new float[m + 1];
+        flyingCumTime[0] = 0f;
+        for (int i = 0; i < m; i++)
+        {
+            float nextV = simSpeedsFlying[(i + 1) % m];
+            float vAvg = Mathf.Max(2.5f, 0.5f * (simSpeedsFlying[i] + nextV));
+            flyingCumTime[i + 1] = flyingCumTime[i] + (segLengths[i] / vAvg);
+        }
+
+        float lap1Ideal = lap1CumTime[m];
+        float flyingIdeal = flyingCumTime[m];
+        IdealLapTime = lap1Ideal + flyingIdeal * (laps - 1);
+
         GoldTime = Mathf.Round(IdealLapTime * goldDifficultyMultiplier * 100f) / 100f;
         SilverTime = Mathf.Round(GoldTime * silverMultiplier * 100f) / 100f;
         BronzeTime = Mathf.Round(GoldTime * bronzeMultiplier * 100f) / 100f;
 
-        CheckpointIdealTimes = new float[checkpointIndices.Length];
-        for (int c = 0; c < checkpointIndices.Length; c++)
+        // Per-checkpoint Gold target splits across every lap
+        int cpPerLap = checkpointIndices.Length;
+        CheckpointIdealTimes = new float[cpPerLap * laps];
+        for (int lap = 0; lap < laps; lap++)
         {
-            int idx = Mathf.Clamp(checkpointIndices[c], 0, m);
-            CheckpointIdealTimes[c] = cumulativeTime[idx] * goldDifficultyMultiplier;
+            float lapStartOffset = lap == 0 ? 0f : (lap1Ideal + flyingIdeal * (lap - 1));
+            float[] cum = lap == 0 ? lap1CumTime : flyingCumTime;
+            for (int c = 0; c < cpPerLap; c++)
+            {
+                int idx = Mathf.Clamp(checkpointIndices[c], 0, m);
+                CheckpointIdealTimes[lap * cpPerLap + c] = (lapStartOffset + cum[idx]) * goldDifficultyMultiplier;
+            }
         }
 
+        // Build simulated Gold Pace Ghost trajectory matching GoldTime across all laps
+        float ghostScale = IdealLapTime > 0.01f ? (GoldTime / IdealLapTime) : goldDifficultyMultiplier;
+        for (int lap = 0; lap < laps; lap++)
+        {
+            float lapStartOffset = lap == 0 ? 0f : (lap1Ideal + flyingIdeal * (lap - 1));
+            float[] cum = lap == 0 ? lap1CumTime : flyingCumTime;
+            int startIdx = lap == 0 ? 0 : 1;
+            for (int i = startIdx; i < m; i++)
+            {
+                Vector2 dir = ((Vector2)(pts[(i + 1) % m] - pts[(i - 1 + m) % m])).normalized;
+                float angleZ = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f;
+                GoldGhostSamples.Add(new GhostRunner.Sample
+                {
+                    elapsed = (lapStartOffset + cum[i]) * ghostScale,
+                    pos = pts[i],
+                    angleZ = angleZ
+                });
+            }
+        }
+        // Final sample crossing the finish line right at GoldTime
+        Vector2 finDir = ((Vector2)(pts[1] - pts[m - 1])).normalized;
+        GoldGhostSamples.Add(new GhostRunner.Sample
+        {
+            elapsed = GoldTime,
+            pos = pts[0],
+            angleZ = Mathf.Atan2(finDir.y, finDir.x) * Mathf.Rad2Deg - 90f
+        });
+
         Debug.Log(
-            $"[TrackGenerator] LV {currentLevel + 1} '{CurrentTrackName}' | " +
+            $"[TrackGenerator] LV {currentLevel + 1} '{CurrentTrackName}' ({laps} Lap{(laps > 1 ? "s" : "")}) | " +
             $"Length: {TotalLength:0.1}u | Ideal: {IdealLapTime:0.00}s | " +
-            $"Gold: {GoldTime:0.00}s | Silver: {SilverTime:0.00}s | Bronze: {BronzeTime:0.00}s"
+            $"Gold: {GoldTime:0.00}s | Silver: {SilverTime:0.00}s | Bronze: {BronzeTime:0.00}s | " +
+            $"GoldGhostPts: {GoldGhostSamples.Count}"
         );
     }
 
@@ -643,6 +783,198 @@ public class TrackGenerator : MonoBehaviour
                 }
             }
         }
+
+        if (spawnCrowdAndGrandstands)
+            SpawnCrowdAndGrandstands(pts, tangents, normals, halfRoad);
+    }
+
+    void SpawnCrowdAndGrandstands(List<Vector3> pts, List<Vector2> tangents, List<Vector2> normals, float halfRoad)
+    {
+        int count = pts.Count;
+        if (count < 16) return;
+
+        GameObject crowdRoot = new GameObject("CrowdAndStands");
+        crowdRoot.transform.SetParent(trackContainer);
+        ActiveCrowd = crowdRoot.AddComponent<CrowdAnimator>();
+
+        Sprite sqSpr = GetOrCreateSolidSquareSprite();
+        Sprite specSpr = GetOrCreateSpectatorSprite();
+        Sprite glowSpr = GetOrCreateGlowSprite();
+
+        Color[] fanPalette =
+        {
+            new Color(0.961f, 0.769f, 0.000f, 1f), // Racing Yellow
+            new Color(0.000f, 0.898f, 1.000f, 1f), // Electric Cyan
+            new Color(0.937f, 0.267f, 0.267f, 1f), // Racing Red
+            new Color(0.945f, 0.961f, 0.976f, 1f), // Crisp White
+            new Color(1.000f, 0.478f, 0.102f, 1f), // Team Orange
+            new Color(0.133f, 0.773f, 0.369f, 1f)  // Podium Green
+        };
+
+        var rng = new System.Random(1009 + currentLevel * 97);
+        float standOffset = halfRoad + curbWidth + 2.75f;
+        float standMinClear = halfRoad + curbWidth + 1.45f;
+
+        // 1. Main Start/Finish Straight Grandstands (try both left & right sides)
+        TrySpawnGrandstand(
+            crowdRoot.transform, ActiveCrowd, pts,
+            pts[0], tangents[0], normals[0],
+            standOffset, standMinClear, 7.2f, 3, 12,
+            sqSpr, specSpr, glowSpr, fanPalette, rng
+        );
+        TrySpawnGrandstand(
+            crowdRoot.transform, ActiveCrowd, pts,
+            pts[0], tangents[0], -normals[0],
+            standOffset, standMinClear, 7.2f, 3, 12,
+            sqSpr, specSpr, glowSpr, fanPalette, rng
+        );
+
+        // 2. Corner Grandstands & Standing Watchers around outer bends
+        int standCount = 0;
+        int lastStandIdx = 0;
+        int lastWatcherIdx = -999;
+
+        for (int i = 12; i < count - 10; i += 2)
+        {
+            Vector2 prevDir = tangents[(i - 2 + count) % count];
+            Vector2 nextDir = tangents[(i + 2) % count];
+            float signedTurn = prevDir.x * nextDir.y - prevDir.y * nextDir.x;
+            float absTurn = Mathf.Abs(signedTurn);
+            float outerSign = signedTurn > 0f ? -1f : 1f;
+            Vector2 outerNormal = normals[i] * outerSign;
+
+            // Place up to 4 full corner grandstands along scenic bends
+            if (standCount < 4 && i - lastStandIdx >= count / 5 && absTurn > 0.14f)
+            {
+                if (TrySpawnGrandstand(
+                    crowdRoot.transform, ActiveCrowd, pts,
+                    pts[i], tangents[i], outerNormal,
+                    standOffset + 0.35f, standMinClear, 5.8f, 2, 10,
+                    sqSpr, specSpr, glowSpr, fanPalette, rng))
+                {
+                    standCount++;
+                    lastStandIdx = i;
+                    lastWatcherIdx = i;
+                    continue;
+                }
+            }
+
+            // Place smaller standing fan clusters behind outer curves
+            if (absTurn > 0.22f && i - lastWatcherIdx >= 7)
+            {
+                Vector2 clusterCenter = (Vector2)pts[i] + outerNormal * (halfRoad + curbWidth + 2.05f);
+                if (IsSafePropPosition(clusterCenter, pts, halfRoad + curbWidth + 1.35f))
+                {
+                    lastWatcherIdx = i;
+                    float faceAngle = Mathf.Atan2(-outerNormal.y, -outerNormal.x) * Mathf.Rad2Deg - 90f;
+                    GameObject cluster = new GameObject($"Watchers_{i}");
+                    cluster.transform.SetParent(crowdRoot.transform);
+                    cluster.transform.position = new Vector3(clusterCenter.x, clusterCenter.y, 0f);
+                    cluster.transform.rotation = Quaternion.Euler(0f, 0f, faceAngle);
+
+                    int fanCount = rng.Next(4, 7);
+                    for (int f = 0; f < fanCount; f++)
+                    {
+                        float lx = (f - (fanCount - 1) * 0.5f) * 0.56f + (float)(rng.NextDouble() * 0.14 - 0.07);
+                        float ly = (float)(rng.NextDouble() * 0.45 - 0.22);
+                        Color shirt = fanPalette[rng.Next(fanPalette.Length)];
+                        var sr = CreateSpriteChild(cluster.transform, $"Fan_{f}", specSpr,
+                            new Vector3(lx, ly, 0f), new Vector3(0.46f, 0.46f, 1f), shirt, 5);
+                        ActiveCrowd.RegisterSpectator(sr.transform, (float)(rng.NextDouble() * Mathf.PI * 2.0), 0.06f);
+                    }
+                }
+            }
+        }
+    }
+
+    bool TrySpawnGrandstand(
+        Transform parent,
+        CrowdAnimator animator,
+        List<Vector3> centerPts,
+        Vector3 anchorCenter,
+        Vector2 tangent,
+        Vector2 outwardNormal,
+        float offsetDist,
+        float minClearance,
+        float standLength,
+        int rows,
+        int seatsPerRow,
+        Sprite sqSpr,
+        Sprite specSpr,
+        Sprite glowSpr,
+        Color[] fanPalette,
+        System.Random rng)
+    {
+        float standDepth = 0.72f + rows * 0.58f;
+        Vector2 baseCenter = (Vector2)anchorCenter + outwardNormal * offsetDist;
+
+        // Check center + left/right corners + back corners so stand never touches any track segment
+        Vector2 halfLenVec = tangent * (standLength * 0.52f);
+        Vector2 halfDepVec = outwardNormal * (standDepth * 0.5f);
+        Vector2[] testPts =
+        {
+            baseCenter,
+            baseCenter + halfLenVec - halfDepVec,
+            baseCenter - halfLenVec - halfDepVec,
+            baseCenter + halfLenVec + halfDepVec,
+            baseCenter - halfLenVec + halfDepVec
+        };
+        for (int t = 0; t < testPts.Length; t++)
+        {
+            if (!IsSafePropPosition(testPts[t], centerPts, minClearance))
+                return false;
+        }
+
+        // Local +Y faces TOWARD the track (-outwardNormal); Local +X runs along the stand
+        float rotZ = Mathf.Atan2(-outwardNormal.y, -outwardNormal.x) * Mathf.Rad2Deg - 90f;
+
+        GameObject stand = new GameObject($"Grandstand_{parent.childCount}");
+        stand.transform.SetParent(parent);
+        stand.transform.position = new Vector3(baseCenter.x, baseCenter.y, 0f);
+        stand.transform.rotation = Quaternion.Euler(0f, 0f, rotZ);
+
+        // Bleacher deck base + stepped tiers + front racing yellow safety rail
+        CreateSpriteChild(stand.transform, "Deck", sqSpr, Vector3.zero,
+            new Vector3(standLength + 0.35f, standDepth + 0.25f, 1f), new Color(0.08f, 0.10f, 0.15f, 0.96f), 2);
+        CreateSpriteChild(stand.transform, "FrontRail", sqSpr, new Vector3(0f, standDepth * 0.5f - 0.08f, 0f),
+            new Vector3(standLength + 0.25f, 0.14f, 1f), new Color(0.961f, 0.769f, 0f, 0.92f), 6);
+
+        float seatSpacingX = (standLength - 0.65f) / Mathf.Max(1, seatsPerRow - 1);
+        float rowSpacingY = (standDepth - 0.55f) / Mathf.Max(1, rows);
+
+        for (int r = 0; r < rows; r++)
+        {
+            float ry = (standDepth * 0.5f - 0.48f) - r * rowSpacingY;
+            Color benchCol = (r % 2 == 0)
+                ? new Color(0.14f, 0.17f, 0.24f, 1f)
+                : new Color(0.17f, 0.21f, 0.29f, 1f);
+            CreateSpriteChild(stand.transform, $"Tier_{r}", sqSpr, new Vector3(0f, ry, 0f),
+                new Vector3(standLength - 0.15f, rowSpacingY * 0.78f, 1f), benchCol, 3);
+
+            for (int s = 0; s < seatsPerRow; s++)
+            {
+                if (rng.NextDouble() < 0.12) continue; // Natural slight gaps in crowd
+                float sx = -((seatsPerRow - 1) * 0.5f) * seatSpacingX + s * seatSpacingX;
+                sx += (float)(rng.NextDouble() * 0.08 - 0.04);
+                Color shirt = fanPalette[rng.Next(fanPalette.Length)];
+
+                var specSr = CreateSpriteChild(stand.transform, $"Spec_{r}_{s}", specSpr,
+                    new Vector3(sx, ry, 0f), new Vector3(0.46f, 0.46f, 1f), shirt, 5);
+                animator.RegisterSpectator(specSr.transform, (float)(rng.NextDouble() * Mathf.PI * 2.0), 0.065f);
+            }
+        }
+
+        // Add 2 tiny stadium camera flashes per grandstand
+        for (int f = 0; f < 2; f++)
+        {
+            float fx = (float)(rng.NextDouble() * (standLength - 1.2f) - (standLength - 1.2f) * 0.5f);
+            float fy = (float)(rng.NextDouble() * (standDepth - 0.8f) - (standDepth - 0.8f) * 0.5f);
+            var flashSr = CreateSpriteChild(stand.transform, $"Flash_{f}", glowSpr,
+                new Vector3(fx, fy, 0f), new Vector3(1.15f, 1.15f, 1f), new Color(1f, 0.98f, 0.92f, 0f), 8);
+            animator.RegisterCameraFlash(flashSr);
+        }
+
+        return true;
     }
 
     bool IsSafePropPosition(Vector2 candidate, List<Vector3> centerPts, float minClearance)
@@ -1090,6 +1422,46 @@ public class TrackGenerator : MonoBehaviour
         tex.Apply();
         gridBoxSprite = RegisterSprite(tex, w);
         return gridBoxSprite;
+    }
+
+    Sprite GetOrCreateSpectatorSprite()
+    {
+        if (spectatorSprite != null) return spectatorSprite;
+        const int sz = 24;
+        Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        float cx = (sz - 1) * 0.5f;
+        float cy = (sz - 1) * 0.5f;
+        for (int x = 0; x < sz; x++)
+        {
+            for (int y = 0; y < sz; y++)
+            {
+                // Top-down shoulders oval (tinted by SpriteRenderer color) + dark/bright head dot in center
+                float sx = (x - cx) / 10.0f;
+                float sy = (y - (cy - 1.0f)) / 6.2f;
+                float shoulderDist = sx * sx + sy * sy;
+
+                float hx = (x - cx) / 4.4f;
+                float hy = (y - (cy + 1.4f)) / 4.4f;
+                float headDist = hx * hx + hy * hy;
+
+                Color c = Color.clear;
+                if (headDist <= 1.0f)
+                {
+                    // Warm lit helmet/head center so spectator pops crisply on dark bleachers
+                    float shade = Mathf.Lerp(1.0f, 0.72f, headDist);
+                    c = new Color(shade, shade * 0.96f, shade * 0.90f, 1f);
+                }
+                else if (shoulderDist <= 1.0f)
+                {
+                    float edge = shoulderDist > 0.72f ? 0.65f : 0.94f;
+                    c = new Color(edge, edge, edge, 0.98f);
+                }
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+        spectatorSprite = RegisterSprite(tex, sz);
+        return spectatorSprite;
     }
 
     Vector2 CatmullRom(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3, float t)

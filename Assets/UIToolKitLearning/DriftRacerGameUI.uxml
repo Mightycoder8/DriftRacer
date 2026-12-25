@@ -14,8 +14,17 @@
             <!-- Drifting sports car (Position for :hover scale; Ignore during launch) -->
             <ui:Image name="drift-car" class="drift-car" picking-mode="Position" />
 
+            <!-- Shown automatically if opened via a friend's shared #c=... challenge link -->
+            <ui:VisualElement name="home-challenge-banner" class="home-challenge-banner" picking-mode="Ignore">
+                <ui:Label name="home-challenge-label" text="CHALLENGE LOADED · BEAT 08.412s" class="home-challenge-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+
             <ui:Button name="play-btn" class="btn-base play-btn">
                 <ui:Label name="play-label" text="PLAY" class="btn-primary-label" picking-mode="Ignore" />
+            </ui:Button>
+
+            <ui:Button name="compete-btn" class="btn-base compete-btn">
+                <ui:Label name="compete-label" text="COMPETE" class="btn-compete-label" picking-mode="Ignore" />
             </ui:Button>
 
             <ui:Button name="sound-btn" class="btn-base sound-btn">
@@ -27,6 +36,70 @@
                 <ui:VisualElement name="exit-icon" class="btn-icon" picking-mode="Ignore" />
                 <ui:Label name="exit-label" text="EXIT" class="btn-secondary-label" picking-mode="Ignore" />
             </ui:Button>
+        </ui:VisualElement>
+
+        <!-- 01B // COMPETE TRACK GENERATOR & LIVE PREVIEW -->
+        <ui:VisualElement name="compete-layer" class="compete-layer" picking-mode="Ignore">
+            <ui:VisualElement name="compete-card" class="compete-card">
+                <ui:Label text="COMPETE" class="compete-title" picking-mode="Ignore" />
+                <ui:Label text="GENERATE A CIRCUIT · RACE · SHARE YOUR GHOST" class="compete-subtitle" picking-mode="Ignore" />
+
+                <ui:VisualElement class="compete-preview-pill" picking-mode="Ignore">
+                    <ui:Label name="compete-track-name" text="APEX #482" class="compete-track-name" picking-mode="Ignore" />
+                    <ui:Label name="compete-track-meta" text="1 LAP · 5 CHECKPOINTS · GOLD 10.42s" class="compete-track-meta" picking-mode="Ignore" />
+                </ui:VisualElement>
+
+                <!-- Question 1: How many laps? -->
+                <ui:Label text="1. HOW MANY LAPS?" class="compete-question" picking-mode="Ignore" />
+                <ui:VisualElement class="compete-choice-row">
+                    <ui:Button name="lap-opt-1" class="choice-btn choice-btn--spaced choice-btn--active">
+                        <ui:Label text="1 LAP" class="choice-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="lap-opt-2" class="choice-btn choice-btn--spaced">
+                        <ui:Label text="2 LAPS" class="choice-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="lap-opt-3" class="choice-btn">
+                        <ui:Label text="3 LAPS" class="choice-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+
+                <!-- Question 2: How many checkpoints? (Custom count: type any number or use - / +) -->
+                <ui:Label text="2. HOW MANY CHECKPOINTS? (1 - 20)" class="compete-question" picking-mode="Ignore" />
+                <ui:VisualElement class="compete-choice-row">
+                    <ui:Button name="cp-dec-btn" class="stepper-btn stepper-btn--left">
+                        <ui:Label text="-" class="stepper-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:IntegerField name="cp-count-input" value="5" class="stepper-input" />
+                    <ui:Button name="cp-inc-btn" class="stepper-btn stepper-btn--right">
+                        <ui:Label text="+" class="stepper-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+
+                <!-- Generate button (rerolls live track behind panel) -->
+                <ui:Button name="compete-generate-btn" class="compete-generate-btn">
+                    <ui:Label text="GENERATE NEW TRACK" class="compete-generate-label" picking-mode="Ignore" />
+                </ui:Button>
+
+                <!-- Optional: Paste a friend's challenge link/code directly -->
+                <ui:Label text="OR PASTE A FRIEND'S CHALLENGE LINK" class="compete-join-kicker" picking-mode="Ignore" />
+                <ui:VisualElement class="compete-join-row">
+                    <ui:TextField name="compete-join-input" class="compete-join-input" />
+                    <ui:Button name="compete-join-btn" class="compete-join-btn">
+                        <ui:Label text="LOAD" class="compete-join-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+                <ui:Label name="compete-join-status" text="" class="compete-join-status" picking-mode="Ignore" />
+
+                <!-- Bottom Row: BACK + PLAY -->
+                <ui:VisualElement class="compete-footer-row">
+                    <ui:Button name="compete-back-btn" class="modal-btn modal-btn--dark modal-btn--spaced compete-back-btn">
+                        <ui:Label text="BACK" class="modal-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="compete-play-btn" class="modal-btn modal-btn--yellow compete-play-btn">
+                        <ui:Label text="PLAY" class="modal-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- 02 // IN-GAME HUD (STRICTLY NO MINIMAP) -->
@@ -138,12 +211,23 @@
                     <ui:Label name="next-medal-gap-label" text="GOLD MASTERED!" class="next-medal-gap" picking-mode="Ignore" />
                 </ui:VisualElement>
 
+                <!-- Share Link Drawer (shown when SHARE is clicked) -->
+                <ui:VisualElement name="share-link-row" class="share-link-row">
+                    <ui:TextField name="share-link-field" is-read-only="true" class="share-link-field" />
+                    <ui:Button name="copy-link-btn" class="copy-link-btn">
+                        <ui:Label name="copy-link-label" text="COPY" class="copy-link-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+
                 <ui:VisualElement class="finish-buttons">
                     <ui:Button name="retry-btn" class="modal-btn modal-btn--dark modal-btn--spaced">
                         <ui:Label name="retry-label" text="RETRY" class="modal-btn-label" picking-mode="Ignore" />
                     </ui:Button>
                     <ui:Button name="next-btn" class="modal-btn modal-btn--yellow modal-btn--spaced">
                         <ui:Label name="next-label" text="NEXT" class="modal-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="share-btn" class="modal-btn modal-btn--cyan modal-btn--spaced">
+                        <ui:Label name="share-label" text="SHARE" class="modal-btn-label" picking-mode="Ignore" />
                     </ui:Button>
                     <ui:Button name="home-btn" class="modal-btn modal-btn--dark">
                         <ui:Label name="home-label" text="HOME" class="modal-btn-label" picking-mode="Ignore" />

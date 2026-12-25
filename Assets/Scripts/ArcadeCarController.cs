@@ -203,6 +203,21 @@ public class ArcadeCarController : MonoBehaviour
     void Update()
     {
         float targetSteer = Input.GetAxisRaw("Horizontal");
+
+        // Mobile / WebGL touch steering: hold left half to steer left, right half to steer right
+        if (Mathf.Abs(targetSteer) < 0.01f && Input.touchCount > 0)
+        {
+            float halfW = Screen.width * 0.5f;
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled) continue;
+                // Ignore touches near the top HUD bar (pause button area)
+                if (touch.position.y > Screen.height * 0.86f) continue;
+                targetSteer = touch.position.x < halfW ? -1f : 1f;
+                break;
+            }
+        }
         if (targetSteer == 0f && Input.GetMouseButton(0))
         {
             targetSteer = Input.mousePosition.x < Screen.width * 0.5f ? -1f : 1f;

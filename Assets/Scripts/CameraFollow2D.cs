@@ -24,6 +24,10 @@ public class CameraFollow2D : MonoBehaviour
     private Rigidbody2D targetRb;
     private Vector3 velocity = Vector3.zero;
 
+    private bool isPreviewMode;
+    private Vector3 previewPosition;
+    private float previewOrthoSize = 24f;
+
     void Awake()
     {
         cam = GetComponent<Camera>();
@@ -44,8 +48,46 @@ public class CameraFollow2D : MonoBehaviour
         targetRb = target != null ? target.GetComponent<Rigidbody2D>() : null;
     }
 
+    /// <summary>Frames the entire generated track cleanly on the right side of the viewport for Compete preview.</summary>
+    public void SetPreviewBounds(Bounds trackBounds, float leftPanelCoverage = 0.28f)
+    {
+        if (cam == null) cam = GetComponent<Camera>();
+        isPreviewMode = true;
+
+        float aspect = cam != null && cam.aspect > 0.1f ? cam.aspect : (16f / 9f);
+        float halfH = trackBounds.extents.y * 1.12f;
+        float visibleWidthFraction = Mathf.Clamp(1f - leftPanelCoverage, 0.45f, 1f);
+        float halfW = (trackBounds.extents.x * 1.15f) / (aspect * visibleWidthFraction);
+
+        previewOrthoSize = Mathf.Clamp(Mathf.Max(halfH, halfW), 16f, 88f);
+        // Shift camera slightly left so the track appears centered in the right open area
+        float worldShiftX = previewOrthoSize * aspect * (leftPanelCoverage * 0.52f);
+        previewPosition = new Vector3(trackBounds.center.x - worldShiftX, trackBounds.center.y, -10f);
+    }
+
+    public void ClearPreviewMode(bool snapToTarget = false)
+    {
+        isPreviewMode = false;
+        velocity = Vector3.zero;
+        if (snapToTarget && target != null)
+        {
+            transform.position = new Vector3(target.position.x, target.position.y, -10f);
+            if (cam != null && cam.orthographic)
+                cam.orthographicSize = minZoom;
+        }
+    }
+
     void LateUpdate()
     {
+        if (isPreviewMode)
+        {
+            float dt = Time.unscaledDeltaTime;
+            transform.position = Vector3.Lerp(transform.position, previewPosition, dt * 6f);
+            if (cam != null && cam.orthographic)
+                cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, previewOrthoSize, dt * 6f);
+            return;
+        }
+
         if (target == null) return;
         if (target != cachedTarget) CacheTargetRb();
 

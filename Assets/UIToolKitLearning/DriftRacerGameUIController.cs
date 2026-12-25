@@ -67,6 +67,8 @@ public class DriftRacerGameUIController : MonoBehaviour
     private VisualElement root;
     private VisualElement screenRoot;
     private VisualElement designStage;
+    private VisualElement competeLayer;
+    private VisualElement homeChallengeBanner;
     private VisualElement bgLayer;
     private VisualElement fxLayer;
     private VisualElement hudLayer;
@@ -83,6 +85,7 @@ public class DriftRacerGameUIController : MonoBehaviour
     private VisualElement pauseCard;
     private VisualElement finishBackdrop;
     private VisualElement finishCard;
+    private VisualElement shareLinkRow;
     private VisualElement blackWipe;
     private VisualElement soundIconEl;
     private VisualElement exitIconEl;
@@ -91,6 +94,11 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Image finishMedalImage;
 
     private Label titleLabel;
+    private Label homeChallengeLabel;
+    private Label competeTrackNameLabel;
+    private Label competeTrackMetaLabel;
+    private Label competeJoinStatusLabel;
+    private Label copyLinkLabel;
     private Label soundLabel;
     private Label statusLabel;
     private Label paceDeltaLabel;
@@ -113,15 +121,31 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Label retryLabel;
     private Label nextLabel;
 
+    private TextField competeJoinInput;
+    private TextField shareLinkField;
+    private IntegerField cpCountInput;
+
     private Button playButton;
+    private Button competeButton;
     private Button soundButton;
     private Button exitButton;
+    private Button lapOpt1Btn;
+    private Button lapOpt2Btn;
+    private Button lapOpt3Btn;
+    private Button cpDecBtn;
+    private Button cpIncBtn;
+    private Button competeGenerateBtn;
+    private Button competeJoinBtn;
+    private Button competeBackBtn;
+    private Button competePlayBtn;
     private Button pauseButton;
     private Button resumeButton;
     private Button pauseRetryButton;
     private Button pauseHomeButton;
     private Button retryButton;
     private Button nextButton;
+    private Button shareButton;
+    private Button copyLinkButton;
     private Button homeButton;
     private Button stuckRestartButton;
 
@@ -129,6 +153,10 @@ public class DriftRacerGameUIController : MonoBehaviour
     private bool isTransitioning;
     private bool eventsBound;
     private bool isHoldingRestartButton;
+    private int selectedCompeteLaps = 1;
+    private int selectedCompeteCheckpoints = 5;
+    private int currentCompeteSeed;
+    private string latestShareUrl = string.Empty;
     private Coroutine transitionRoutine;
     private readonly List<SmokePuff> activeSmoke = new List<SmokePuff>();
 
@@ -194,6 +222,8 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         screenRoot = root.Q<VisualElement>("screen-root");
         designStage = root.Q<VisualElement>("design-stage");
+        competeLayer = root.Q<VisualElement>("compete-layer");
+        homeChallengeBanner = root.Q<VisualElement>("home-challenge-banner");
         bgLayer = root.Q<VisualElement>("bg-layer");
         fxLayer = root.Q<VisualElement>("fx-layer");
         hudLayer = root.Q<VisualElement>("hud-layer");
@@ -211,6 +241,7 @@ public class DriftRacerGameUIController : MonoBehaviour
         pauseCard = root.Q<VisualElement>("pause-card");
         finishBackdrop = root.Q<VisualElement>("finish-backdrop");
         finishCard = root.Q<VisualElement>("finish-card");
+        shareLinkRow = root.Q<VisualElement>("share-link-row");
         blackWipe = root.Q<VisualElement>("black-wipe");
 
         BuildSpeedometerArcSegments();
@@ -221,6 +252,11 @@ public class DriftRacerGameUIController : MonoBehaviour
         exitIconEl = root.Q<VisualElement>("exit-icon");
 
         titleLabel = root.Q<Label>("title-label");
+        homeChallengeLabel = root.Q<Label>("home-challenge-label");
+        competeTrackNameLabel = root.Q<Label>("compete-track-name");
+        competeTrackMetaLabel = root.Q<Label>("compete-track-meta");
+        competeJoinStatusLabel = root.Q<Label>("compete-join-status");
+        copyLinkLabel = root.Q<Label>("copy-link-label");
         soundLabel = root.Q<Label>("sound-label");
         statusLabel = root.Q<Label>("status-label");
         paceDeltaLabel = root.Q<Label>("pace-delta-label");
@@ -243,15 +279,31 @@ public class DriftRacerGameUIController : MonoBehaviour
         retryLabel = root.Q<Label>("retry-label");
         nextLabel = root.Q<Label>("next-label");
 
+        competeJoinInput = root.Q<TextField>("compete-join-input");
+        shareLinkField = root.Q<TextField>("share-link-field");
+        cpCountInput = root.Q<IntegerField>("cp-count-input");
+
         playButton = root.Q<Button>("play-btn");
+        competeButton = root.Q<Button>("compete-btn");
         soundButton = root.Q<Button>("sound-btn");
         exitButton = root.Q<Button>("exit-btn");
+        lapOpt1Btn = root.Q<Button>("lap-opt-1");
+        lapOpt2Btn = root.Q<Button>("lap-opt-2");
+        lapOpt3Btn = root.Q<Button>("lap-opt-3");
+        cpDecBtn = root.Q<Button>("cp-dec-btn");
+        cpIncBtn = root.Q<Button>("cp-inc-btn");
+        competeGenerateBtn = root.Q<Button>("compete-generate-btn");
+        competeJoinBtn = root.Q<Button>("compete-join-btn");
+        competeBackBtn = root.Q<Button>("compete-back-btn");
+        competePlayBtn = root.Q<Button>("compete-play-btn");
         pauseButton = root.Q<Button>("pause-btn");
         resumeButton = root.Q<Button>("resume-btn");
         pauseRetryButton = root.Q<Button>("pause-retry-btn");
         pauseHomeButton = root.Q<Button>("pause-home-btn");
         retryButton = root.Q<Button>("retry-btn");
         nextButton = root.Q<Button>("next-btn");
+        shareButton = root.Q<Button>("share-btn");
+        copyLinkButton = root.Q<Button>("copy-link-btn");
         homeButton = root.Q<Button>("home-btn");
         stuckRestartButton = root.Q<Button>("stuck-restart-btn");
 
@@ -317,14 +369,27 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         if (eventsBound) return;
         if (playButton != null) playButton.clicked += OnPlayClicked;
+        if (competeButton != null) competeButton.clicked += OnCompeteClicked;
         if (soundButton != null) soundButton.clicked += OnSoundClicked;
         if (exitButton != null) exitButton.clicked += OnExitClicked;
+        if (lapOpt1Btn != null) lapOpt1Btn.clicked += OnLapOpt1;
+        if (lapOpt2Btn != null) lapOpt2Btn.clicked += OnLapOpt2;
+        if (lapOpt3Btn != null) lapOpt3Btn.clicked += OnLapOpt3;
+        if (cpDecBtn != null) cpDecBtn.clicked += OnCpDecClicked;
+        if (cpIncBtn != null) cpIncBtn.clicked += OnCpIncClicked;
+        if (cpCountInput != null) cpCountInput.RegisterValueChangedCallback(OnCpInputChanged);
+        if (competeGenerateBtn != null) competeGenerateBtn.clicked += OnCompeteGenerateClicked;
+        if (competeJoinBtn != null) competeJoinBtn.clicked += OnCompeteJoinClicked;
+        if (competeBackBtn != null) competeBackBtn.clicked += OnCompeteBackClicked;
+        if (competePlayBtn != null) competePlayBtn.clicked += OnCompetePlayClicked;
         if (pauseButton != null) pauseButton.clicked += OnPauseClicked;
         if (resumeButton != null) resumeButton.clicked += OnResumeClicked;
         if (pauseRetryButton != null) pauseRetryButton.clicked += OnRetryClicked;
         if (pauseHomeButton != null) pauseHomeButton.clicked += OnHomeClicked;
         if (retryButton != null) retryButton.clicked += OnRetryClicked;
         if (nextButton != null) nextButton.clicked += OnNextClicked;
+        if (shareButton != null) shareButton.clicked += OnShareClicked;
+        if (copyLinkButton != null) copyLinkButton.clicked += OnCopyLinkClicked;
         if (homeButton != null) homeButton.clicked += OnHomeClicked;
         if (stuckRestartButton != null)
         {
@@ -339,14 +404,27 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         if (!eventsBound) return;
         if (playButton != null) playButton.clicked -= OnPlayClicked;
+        if (competeButton != null) competeButton.clicked -= OnCompeteClicked;
         if (soundButton != null) soundButton.clicked -= OnSoundClicked;
         if (exitButton != null) exitButton.clicked -= OnExitClicked;
+        if (lapOpt1Btn != null) lapOpt1Btn.clicked -= OnLapOpt1;
+        if (lapOpt2Btn != null) lapOpt2Btn.clicked -= OnLapOpt2;
+        if (lapOpt3Btn != null) lapOpt3Btn.clicked -= OnLapOpt3;
+        if (cpDecBtn != null) cpDecBtn.clicked -= OnCpDecClicked;
+        if (cpIncBtn != null) cpIncBtn.clicked -= OnCpIncClicked;
+        if (cpCountInput != null) cpCountInput.UnregisterValueChangedCallback(OnCpInputChanged);
+        if (competeGenerateBtn != null) competeGenerateBtn.clicked -= OnCompeteGenerateClicked;
+        if (competeJoinBtn != null) competeJoinBtn.clicked -= OnCompeteJoinClicked;
+        if (competeBackBtn != null) competeBackBtn.clicked -= OnCompeteBackClicked;
+        if (competePlayBtn != null) competePlayBtn.clicked -= OnCompetePlayClicked;
         if (pauseButton != null) pauseButton.clicked -= OnPauseClicked;
         if (resumeButton != null) resumeButton.clicked -= OnResumeClicked;
         if (pauseRetryButton != null) pauseRetryButton.clicked -= OnRetryClicked;
         if (pauseHomeButton != null) pauseHomeButton.clicked -= OnHomeClicked;
         if (retryButton != null) retryButton.clicked -= OnRetryClicked;
         if (nextButton != null) nextButton.clicked -= OnNextClicked;
+        if (shareButton != null) shareButton.clicked -= OnShareClicked;
+        if (copyLinkButton != null) copyLinkButton.clicked -= OnCopyLinkClicked;
         if (homeButton != null) homeButton.clicked -= OnHomeClicked;
         if (stuckRestartButton != null)
         {
@@ -377,9 +455,11 @@ public class DriftRacerGameUIController : MonoBehaviour
         SetHomeButtonsEnabled(true);
 
         if (designStage != null) designStage.style.display = DisplayStyle.Flex;
+        if (competeLayer != null) competeLayer.style.display = DisplayStyle.None;
         if (hudLayer != null) hudLayer.style.display = DisplayStyle.None;
         if (pauseBackdrop != null) pauseBackdrop.style.display = DisplayStyle.None;
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
+        if (shareLinkRow != null) shareLinkRow.style.display = DisplayStyle.None;
 
         if (lampsRoot != null) lampsRoot.style.display = DisplayStyle.None;
         HideCountdown();
@@ -401,12 +481,70 @@ public class DriftRacerGameUIController : MonoBehaviour
         }
 
         if (raceManager != null)
+        {
+            raceManager.ExitCompetePreview();
             raceManager.StopForHome();
+        }
+    }
+
+    public void SetHomeChallengeBanner(bool visible, string text)
+    {
+        if (homeChallengeBanner != null)
+            homeChallengeBanner.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        if (homeChallengeLabel != null && !string.IsNullOrEmpty(text))
+            homeChallengeLabel.text = text;
+    }
+
+    public void ShowCompeteSetup()
+    {
+        if (designStage != null) designStage.style.display = DisplayStyle.None;
+        if (hudLayer != null) hudLayer.style.display = DisplayStyle.None;
+        if (pauseBackdrop != null) pauseBackdrop.style.display = DisplayStyle.None;
+        if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
+        if (competeLayer != null) competeLayer.style.display = DisplayStyle.Flex;
+
+        if (competeJoinStatusLabel != null)
+        {
+            competeJoinStatusLabel.text = string.Empty;
+            competeJoinStatusLabel.EnableInClassList("compete-join-status-err", false);
+        }
+        if (competeJoinInput != null)
+            competeJoinInput.value = string.Empty;
+
+        RefreshCompeteOptionButtons();
+        if (currentCompeteSeed == 0)
+            currentCompeteSeed = UnityEngine.Random.Range(100000, 999999);
+        RegenerateCompetePreview();
+    }
+
+    /// <summary>Opens Compete directly when launched from a shared #c=... friend challenge link.</summary>
+    public void ShowCompeteChallengeLoaded(string summary)
+    {
+        if (designStage != null) designStage.style.display = DisplayStyle.None;
+        if (hudLayer != null) hudLayer.style.display = DisplayStyle.None;
+        if (pauseBackdrop != null) pauseBackdrop.style.display = DisplayStyle.None;
+        if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
+        if (competeLayer != null) competeLayer.style.display = DisplayStyle.Flex;
+
+        if (raceManager != null && raceManager.trackGenerator != null)
+        {
+            selectedCompeteLaps = raceManager.trackGenerator.TargetLaps;
+            selectedCompeteCheckpoints = raceManager.trackGenerator.LastCheckpointCount;
+            RefreshCompeteOptionButtons();
+            UpdateCompetePreviewLabels();
+        }
+
+        if (competeJoinStatusLabel != null)
+        {
+            competeJoinStatusLabel.text = $"CHALLENGE LOADED! {summary} — HIT PLAY";
+            competeJoinStatusLabel.EnableInClassList("compete-join-status-err", false);
+        }
     }
 
     public void ShowRaceHUD()
     {
         if (designStage != null) designStage.style.display = DisplayStyle.None;
+        if (competeLayer != null) competeLayer.style.display = DisplayStyle.None;
         if (pauseBackdrop != null) pauseBackdrop.style.display = DisplayStyle.None;
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
         if (hudLayer != null) hudLayer.style.display = DisplayStyle.Flex;
@@ -573,6 +711,23 @@ public class DriftRacerGameUIController : MonoBehaviour
         }
     }
 
+    public void ShowLapBanner(int currentLap, int totalLaps)
+    {
+        if (splitToast == null) return;
+        splitToast.style.display = DisplayStyle.Flex;
+
+        bool isFinalLap = currentLap >= totalLaps;
+        if (splitTagLabel != null)
+            splitTagLabel.text = isFinalLap ? "LAST LAP" : "NEXT LAP";
+
+        if (splitDeltaLabel != null)
+        {
+            splitDeltaLabel.text = isFinalLap ? "FINAL LAP!" : $"LAP {currentLap} / {totalLaps}";
+            splitDeltaLabel.EnableInClassList("split-ahead", true);
+            splitDeltaLabel.EnableInClassList("split-behind", false);
+        }
+    }
+
     public void HideSplitToast()
     {
         if (splitToast != null) splitToast.style.display = DisplayStyle.None;
@@ -609,14 +764,22 @@ public class DriftRacerGameUIController : MonoBehaviour
         int topSpeedKph,
         bool earnedBronze,
         bool earnedSilver,
-        bool earnedGold)
+        bool earnedGold,
+        bool isCustomTrack = false)
     {
         SetRaceActiveHUD(false);
         ShowPause(false, string.Empty);
 
+        // Reset Share drawer on fresh finish
+        latestShareUrl = string.Empty;
+        if (shareLinkRow != null) shareLinkRow.style.display = DisplayStyle.None;
+        if (copyLinkButton != null) copyLinkButton.EnableInClassList("copy-link-btn--copied", false);
+        if (copyLinkLabel != null) copyLinkLabel.text = "COPY";
+
+        bool isChallengeWin = raceManager != null && raceManager.HasActiveChallenge && isNewBest;
         if (finishTitleLabel != null)
         {
-            finishTitleLabel.text = isNewBest ? "NEW BEST" : "FINISHED";
+            finishTitleLabel.text = isChallengeWin ? "CHALLENGE WON!" : (isNewBest ? "NEW BEST" : "FINISHED");
             finishTitleLabel.EnableInClassList("finish-title-best", isNewBest);
         }
 
@@ -643,7 +806,8 @@ public class DriftRacerGameUIController : MonoBehaviour
 
         if (finishPbLabel != null)
         {
-            finishPbLabel.text = $"VS PB: {vsPbText}";
+            bool rivalMode = raceManager != null && raceManager.HasActiveChallenge;
+            finishPbLabel.text = rivalMode ? $"VS {vsPbText}" : $"VS PB: {vsPbText}";
             finishPbLabel.EnableInClassList("finish-pb-behind", !vsPbAhead);
         }
 
@@ -653,11 +817,13 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (nextMedalGapLabel != null)
         {
             nextMedalGapLabel.text = nextMedalGapText;
-            nextMedalGapLabel.EnableInClassList("next-medal-gap-gold", earnedGold);
+            nextMedalGapLabel.EnableInClassList("next-medal-gap-gold", earnedGold || isChallengeWin);
         }
 
         if (retryLabel != null) retryLabel.text = "RETRY";
-        if (nextLabel != null) nextLabel.text = "NEXT";
+        if (nextLabel != null) nextLabel.text = isCustomTrack ? "NEW TRACK" : "NEXT";
+        if (shareButton != null)
+            shareButton.style.display = isCustomTrack ? DisplayStyle.Flex : DisplayStyle.None;
 
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.Flex;
     }
@@ -800,6 +966,172 @@ public class DriftRacerGameUIController : MonoBehaviour
         transitionRoutine = null;
     }
 
+    void OnCompeteClicked()
+    {
+        if (isTransitioning) return;
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+
+        ShowCompeteSetup();
+    }
+
+    void OnLapOpt1() => SetCompeteLaps(1);
+    void OnLapOpt2() => SetCompeteLaps(2);
+    void OnLapOpt3() => SetCompeteLaps(3);
+
+    void SetCompeteLaps(int laps)
+    {
+        selectedCompeteLaps = laps;
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+        RefreshCompeteOptionButtons();
+        RegenerateCompetePreview();
+    }
+
+    void OnCpDecClicked() => SetCompeteCheckpoints(selectedCompeteCheckpoints - 1);
+    void OnCpIncClicked() => SetCompeteCheckpoints(selectedCompeteCheckpoints + 1);
+
+    void OnCpInputChanged(ChangeEvent<int> evt)
+    {
+        int clamped = Mathf.Clamp(evt.newValue, 1, 20);
+        if (clamped != evt.newValue && cpCountInput != null)
+            cpCountInput.SetValueWithoutNotify(clamped);
+        if (clamped == selectedCompeteCheckpoints) return;
+
+        selectedCompeteCheckpoints = clamped;
+        RegenerateCompetePreview();
+    }
+
+    void SetCompeteCheckpoints(int checkpoints)
+    {
+        selectedCompeteCheckpoints = Mathf.Clamp(checkpoints, 1, 20);
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+        RefreshCompeteOptionButtons();
+        RegenerateCompetePreview();
+    }
+
+    void RefreshCompeteOptionButtons()
+    {
+        if (lapOpt1Btn != null) lapOpt1Btn.EnableInClassList("choice-btn--active", selectedCompeteLaps == 1);
+        if (lapOpt2Btn != null) lapOpt2Btn.EnableInClassList("choice-btn--active", selectedCompeteLaps == 2);
+        if (lapOpt3Btn != null) lapOpt3Btn.EnableInClassList("choice-btn--active", selectedCompeteLaps == 3);
+
+        if (cpCountInput != null) cpCountInput.SetValueWithoutNotify(selectedCompeteCheckpoints);
+    }
+
+    void OnCompeteGenerateClicked()
+    {
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+
+        currentCompeteSeed = UnityEngine.Random.Range(100000, 999999);
+        if (competeJoinStatusLabel != null)
+            competeJoinStatusLabel.text = string.Empty;
+        RegenerateCompetePreview();
+    }
+
+    void RegenerateCompetePreview()
+    {
+        if (raceManager == null) return;
+        raceManager.PreviewCustomTrack(currentCompeteSeed, selectedCompeteLaps, selectedCompeteCheckpoints);
+        UpdateCompetePreviewLabels();
+    }
+
+    void UpdateCompetePreviewLabels()
+    {
+        var tg = raceManager != null ? raceManager.trackGenerator : null;
+        if (tg == null) return;
+
+        if (competeTrackNameLabel != null)
+            competeTrackNameLabel.text = tg.CurrentTrackName.ToUpper();
+
+        if (competeTrackMetaLabel != null)
+        {
+            string lapWord = tg.TargetLaps > 1 ? "LAPS" : "LAP";
+            competeTrackMetaLabel.text = $"{tg.TargetLaps} {lapWord} · {tg.LastCheckpointCount} CHECKPOINTS · GOLD {tg.GoldTime:0.00}s";
+        }
+    }
+
+    void OnCompeteJoinClicked()
+    {
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+
+        string input = competeJoinInput != null ? competeJoinInput.value : string.Empty;
+        if (raceManager != null && raceManager.LoadChallengeFromLink(input, out string summary))
+        {
+            if (raceManager.trackGenerator != null)
+            {
+                selectedCompeteLaps = raceManager.trackGenerator.TargetLaps;
+                selectedCompeteCheckpoints = raceManager.trackGenerator.LastCheckpointCount;
+                RefreshCompeteOptionButtons();
+                UpdateCompetePreviewLabels();
+            }
+            if (competeJoinStatusLabel != null)
+            {
+                competeJoinStatusLabel.text = $"LOADED! {summary} — HIT PLAY";
+                competeJoinStatusLabel.EnableInClassList("compete-join-status-err", false);
+            }
+        }
+        else if (competeJoinStatusLabel != null)
+        {
+            competeJoinStatusLabel.text = "INVALID CHALLENGE LINK OR CODE";
+            competeJoinStatusLabel.EnableInClassList("compete-join-status-err", true);
+        }
+    }
+
+    void OnCompeteBackClicked()
+    {
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+        ShowHome();
+    }
+
+    void OnCompetePlayClicked()
+    {
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+
+        ShowRaceHUD();
+        if (raceManager != null)
+        {
+            raceManager.enabled = true;
+            raceManager.StartPreviewedCompeteRace();
+        }
+    }
+
+    void OnShareClicked()
+    {
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+
+        if (raceManager == null) return;
+        latestShareUrl = raceManager.BuildShareChallengeUrl();
+
+        if (shareLinkField != null)
+            shareLinkField.value = latestShareUrl;
+        if (shareLinkRow != null)
+            shareLinkRow.style.display = DisplayStyle.Flex;
+
+        bool copied = ChallengeCodec.CopyToClipboard(latestShareUrl);
+        if (copyLinkButton != null) copyLinkButton.EnableInClassList("copy-link-btn--copied", copied);
+        if (copyLinkLabel != null) copyLinkLabel.text = copied ? "COPIED!" : "COPY";
+    }
+
+    void OnCopyLinkClicked()
+    {
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+
+        if (string.IsNullOrEmpty(latestShareUrl) && raceManager != null)
+            latestShareUrl = raceManager.BuildShareChallengeUrl();
+
+        bool copied = ChallengeCodec.CopyToClipboard(latestShareUrl);
+        if (copyLinkButton != null) copyLinkButton.EnableInClassList("copy-link-btn--copied", copied);
+        if (copyLinkLabel != null) copyLinkLabel.text = copied ? "COPIED!" : "COPY";
+    }
+
     void OnPauseClicked()
     {
         if (raceManager != null) raceManager.TogglePause();
@@ -873,6 +1205,7 @@ public class DriftRacerGameUIController : MonoBehaviour
     void SetHomeButtonsEnabled(bool enabled)
     {
         if (playButton != null) playButton.SetEnabled(enabled);
+        if (competeButton != null) competeButton.SetEnabled(enabled);
         if (soundButton != null) soundButton.SetEnabled(enabled);
         if (exitButton != null) exitButton.SetEnabled(enabled);
     }

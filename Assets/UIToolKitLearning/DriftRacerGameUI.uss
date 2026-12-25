@@ -53,11 +53,11 @@ Button {
 .title-label {
     position: absolute;
     left: 4.8%;
-    top: 7.2%;
+    top: 5.5%;
     width: 51.0%;
-    height: 17.5%;
+    height: 16.5%;
     color: #111318;
-    font-size: 122px;
+    font-size: 120px;
     -unity-font-style: bold-and-italic;
     letter-spacing: 1px;
     white-space: nowrap;
@@ -78,9 +78,9 @@ Button {
 .drift-car {
     position: absolute;
     left: 7.0%;
-    top: 25.5%;
+    top: 22.0%;
     width: 34.5%;
-    height: 36.5%;
+    height: 34.5%;
     transform-origin: center center;
     scale: 1 1;
     transition-property: scale;
@@ -90,6 +90,34 @@ Button {
 
 .drift-car:hover {
     scale: 1.08 1.08;
+}
+
+.home-challenge-banner {
+    position: absolute;
+    left: 4.8%;
+    top: 54.8%;
+    width: 36.6%;
+    padding: 7px 14px;
+    background-color: #111318;
+    border-width: 2px;
+    border-color: #FF3894;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    align-items: center;
+    justify-content: center;
+    display: none;
+}
+
+.home-challenge-label {
+    color: #FF3894;
+    font-size: 18px;
+    -unity-font-style: bold;
+    letter-spacing: 1.8px;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
 }
 
 .btn-base {
@@ -128,23 +156,35 @@ Button {
 
 .play-btn {
     left: 4.8%;
-    top: 68.2%;
+    top: 61.0%;
     width: 36.6%;
-    height: 11.4%;
+    height: 10.6%;
+}
+
+.compete-btn {
+    left: 4.8%;
+    top: 73.2%;
+    width: 36.6%;
+    height: 8.6%;
+    border-color: rgba(0, 229, 255, 0.55);
+}
+
+.compete-btn:hover {
+    border-color: #00E5FF;
 }
 
 .sound-btn {
     left: 4.8%;
-    top: 81.8%;
+    top: 83.4%;
     width: 17.6%;
-    height: 8.2%;
+    height: 7.8%;
 }
 
 .exit-btn {
     left: 23.8%;
-    top: 81.8%;
+    top: 83.4%;
     width: 17.6%;
-    height: 8.2%;
+    height: 7.8%;
 }
 
 .btn-icon {
@@ -156,7 +196,7 @@ Button {
 
 .btn-primary-label {
     color: #F5C400;
-    font-size: 48px;
+    font-size: 46px;
     -unity-font-style: bold;
     letter-spacing: 5px;
     -unity-text-align: middle-center;
@@ -164,9 +204,19 @@ Button {
     padding: 0;
 }
 
+.btn-compete-label {
+    color: #00E5FF;
+    font-size: 32px;
+    -unity-font-style: bold;
+    letter-spacing: 4px;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+}
+
 .btn-secondary-label {
     color: #F4F6F8;
-    font-size: 25px;
+    font-size: 24px;
     -unity-font-style: bold;
     letter-spacing: 2.5px;
     -unity-text-align: middle-center;
@@ -176,6 +226,344 @@ Button {
 
 .is-muted {
     opacity: 0.65;
+}
+
+/* =========================================================
+   01B // COMPETE TRACK GENERATOR & LIVE PREVIEW PANEL
+   ========================================================= */
+.compete-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    padding-left: 42px;
+    display: none;
+}
+
+.compete-card {
+    width: 470px;
+    background-color: rgba(13, 17, 25, 0.94);
+    border-width: 2.5px;
+    border-color: #F5C400;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+    padding: 28px 28px 26px 28px;
+    flex-direction: column;
+}
+
+.compete-title {
+    color: #F5C400;
+    font-size: 46px;
+    -unity-font-style: bold-and-italic;
+    letter-spacing: 2.5px;
+    margin: 0;
+    padding: 0;
+}
+
+.compete-subtitle {
+    color: #94A3B8;
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 1.6px;
+    margin-top: 2px;
+    margin-bottom: 16px;
+    padding: 0;
+}
+
+.compete-preview-pill {
+    background-color: #19202D;
+    border-width: 1.5px;
+    border-color: rgba(0, 229, 255, 0.42);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    padding: 12px 16px;
+    margin-bottom: 18px;
+}
+
+.compete-track-name {
+    color: #FFFFFF;
+    font-size: 24px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    margin: 0;
+    padding: 0;
+}
+
+.compete-track-meta {
+    color: #00E5FF;
+    font-size: 14px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    margin-top: 3px;
+    padding: 0;
+}
+
+.compete-question {
+    color: #E2E8F0;
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1.6px;
+    margin-bottom: 8px;
+    padding: 0;
+}
+
+.compete-choice-row {
+    flex-direction: row;
+    margin-bottom: 18px;
+}
+
+.choice-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 48px;
+    background-color: #1B2230;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+}
+
+.choice-btn--spaced {
+    margin-right: 10px;
+}
+
+.choice-btn:hover {
+    border-color: #F5C400;
+    background-color: #242E42;
+}
+
+.choice-btn--active {
+    background-color: #F5C400;
+    border-color: #F5C400;
+}
+
+.choice-btn-label {
+    color: #F1F5F9;
+    font-size: 18px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+}
+
+.choice-btn--active .choice-btn-label {
+    color: #111318;
+}
+
+.stepper-btn {
+    width: 64px;
+    height: 48px;
+    flex-shrink: 0;
+    background-color: #1B2230;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.18);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+}
+
+.stepper-btn--left {
+    margin-right: 10px;
+}
+
+.stepper-btn--right {
+    margin-left: 10px;
+}
+
+.stepper-btn:hover {
+    border-color: #F5C400;
+    background-color: #242E42;
+}
+
+.stepper-btn-label {
+    color: #F5C400;
+    font-size: 28px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+}
+
+.stepper-input {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    height: 48px;
+    margin: 0;
+    overflow: hidden;
+}
+
+.stepper-input .unity-integer-field__input,
+.stepper-input .unity-base-text-field__input {
+    height: 100%;
+    overflow: hidden;
+    background-color: #181F2C;
+    border-width: 1.5px;
+    border-color: #F5C400;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    color: #FFFFFF;
+    font-size: 22px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    padding: 0 12px;
+}
+
+.compete-generate-btn {
+    height: 54px;
+    background-color: #162233;
+    border-width: 2px;
+    border-color: #00E5FF;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 2px;
+    margin-bottom: 18px;
+    padding: 0;
+    scale: 1 1;
+    transition-property: background-color, scale;
+    transition-duration: 0.14s, 0.14s;
+}
+
+.compete-generate-btn:hover {
+    background-color: rgba(0, 229, 255, 0.18);
+    scale: 1.02 1.02;
+}
+
+.compete-generate-btn:active {
+    scale: 0.98 0.98;
+}
+
+.compete-generate-label {
+    color: #00E5FF;
+    font-size: 20px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    margin: 0;
+    padding: 0;
+}
+
+.compete-join-kicker {
+    color: #94A3B8;
+    font-size: 12px;
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+    margin-bottom: 6px;
+    padding: 0;
+}
+
+.compete-join-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.compete-join-input {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    height: 40px;
+    margin: 0;
+    margin-right: 8px;
+    overflow: hidden;
+}
+
+.compete-join-input .unity-text-field__input {
+    height: 100%;
+    overflow: hidden;
+    background-color: #181F2C;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.18);
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    color: #F8FAFC;
+    font-size: 14px;
+    padding-left: 10px;
+    padding-right: 10px;
+    -unity-text-align: middle-left;
+}
+
+.compete-join-btn {
+    width: 84px;
+    height: 40px;
+    background-color: #1E2430;
+    border-width: 1.5px;
+    border-color: #FF3894;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+}
+
+.compete-join-btn:hover {
+    background-color: rgba(255, 56, 148, 0.22);
+}
+
+.compete-join-btn-label {
+    color: #FF3894;
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    margin: 0;
+    padding: 0;
+}
+
+.compete-join-status {
+    color: #22C55E;
+    font-size: 13px;
+    -unity-font-style: bold;
+    min-height: 18px;
+    margin-bottom: 12px;
+    padding: 0;
+}
+
+.compete-join-status-err {
+    color: #EF4444;
+}
+
+.compete-footer-row {
+    flex-direction: row;
+    width: 100%;
+    margin-top: 4px;
+}
+
+.compete-back-btn {
+    flex-grow: 1;
+}
+
+.compete-play-btn {
+    flex-grow: 2;
 }
 
 /* =========================================================
@@ -531,9 +919,9 @@ Button {
 .speed-readout-row {
     position: absolute;
     left: 266px;
-    top: 112px;
+    top: 114px;
     width: 228px;
-    height: 56px;
+    height: 54px;
     flex-direction: row;
     align-items: center;
     justify-content: center;
@@ -563,20 +951,20 @@ Button {
 
 .drift-badge {
     position: absolute;
-    left: 514px;
-    top: 122px;
-    padding: 6px 16px;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
-    border-bottom-left-radius: 8px;
-    border-bottom-right-radius: 8px;
-    background-color: rgba(19, 25, 36, 0.88);
+    left: 494px;
+    top: 138px;
+    padding: 3px 13px;
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+    border-bottom-left-radius: 7px;
+    border-bottom-right-radius: 7px;
+    background-color: rgba(19, 25, 36, 0.90);
     border-width: 1.5px;
     border-color: rgba(203, 213, 225, 0.42);
     color: #CBD5E1;
-    font-size: 16px;
+    font-size: 14px;
     -unity-font-style: bold;
-    letter-spacing: 2px;
+    letter-spacing: 1.8px;
 }
 
 .drift-badge-sliding {
@@ -755,8 +1143,8 @@ Button {
 .modal-btn {
     flex-grow: 1;
     flex-basis: 0;
-    height: 56px;
-    padding: 0 16px;
+    height: 54px;
+    padding: 0 10px;
     border-width: 1.5px;
     border-top-left-radius: 10px;
     border-top-right-radius: 10px;
@@ -771,7 +1159,7 @@ Button {
 }
 
 .modal-btn--spaced {
-    margin-right: 14px;
+    margin-right: 12px;
 }
 
 .modal-btn:hover {
@@ -783,9 +1171,10 @@ Button {
 }
 
 .modal-btn-label {
-    font-size: 21px;
+    font-size: 18px;
     -unity-font-style: bold;
-    letter-spacing: 1.5px;
+    letter-spacing: 1px;
+    white-space: nowrap;
     -unity-text-align: middle-center;
     margin: 0;
     padding: 0;
@@ -811,6 +1200,89 @@ Button {
 
 .modal-btn--dark .modal-btn-label {
     color: #F4F6F8;
+}
+
+.modal-btn--cyan {
+    background-color: #132234;
+    border-color: #00E5FF;
+}
+
+.modal-btn--cyan:hover {
+    background-color: rgba(0, 229, 255, 0.22);
+}
+
+.modal-btn--cyan .modal-btn-label {
+    color: #00E5FF;
+}
+
+.share-link-row {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: 44px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    display: none;
+}
+
+.share-link-field {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    margin-right: 10px;
+    overflow: hidden;
+}
+
+.share-link-field .unity-text-field__input {
+    height: 100%;
+    overflow: hidden;
+    background-color: #111622;
+    border-width: 1.5px;
+    border-color: rgba(0, 229, 255, 0.55);
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    color: #E2E8F0;
+    font-size: 14px;
+    padding-left: 12px;
+    padding-right: 12px;
+    -unity-text-align: middle-left;
+}
+
+.copy-link-btn {
+    width: 116px;
+    flex-shrink: 0;
+    height: 44px;
+    background-color: #00E5FF;
+    border-width: 0;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+}
+
+.copy-link-btn:hover {
+    background-color: #38BDF8;
+}
+
+.copy-link-btn--copied {
+    background-color: #22C55E;
+}
+
+.copy-link-label {
+    color: #0B111E;
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 1.6px;
+    margin: 0;
+    padding: 0;
 }
 
 /* Left-to-right black wipe transition */
