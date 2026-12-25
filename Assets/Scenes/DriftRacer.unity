@@ -305,7 +305,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   startFinishSprite: {fileID: 0}
   trackScale: 2.2
-  trackWidth: 4.2
+  trackWidth: 8.69
   smoothnessPerSegment: 14
   roadColor: {r: 0.24313726, g: 0.27450982, b: 0.32156864, a: 1}
   curbPrimary: {r: 0.8509804, g: 0.16862746, b: 0.16862746, a: 1}
