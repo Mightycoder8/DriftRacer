@@ -1,0 +1,525 @@
+/* DriftRacer — Clean Minimal Arcade HUD (UI Toolkit) */
+
+:root {
+    width: 100%;
+    height: 100%;
+    flex-grow: 1;
+    -unity-font-definition: url("project://database/Assets/TextMesh Pro/Fonts/LiberationSans.ttf?fileID=12800000&guid=e3265ab4bf004d28a9537516768c1c75&type=3#LiberationSans");
+    -unity-font: url("project://database/Assets/TextMesh Pro/Fonts/LiberationSans.ttf?fileID=12800000&guid=e3265ab4bf004d28a9537516768c1c75&type=3#LiberationSans");
+    color: #F8FAFC;
+}
+
+Label,
+Button {
+    -unity-font-definition: url("project://database/Assets/TextMesh Pro/Fonts/LiberationSans.ttf?fileID=12800000&guid=e3265ab4bf004d28a9537516768c1c75&type=3#LiberationSans");
+    -unity-font: url("project://database/Assets/TextMesh Pro/Fonts/LiberationSans.ttf?fileID=12800000&guid=e3265ab4bf004d28a9537516768c1c75&type=3#LiberationSans");
+}
+
+.hud-root {
+    width: 100%;
+    height: 100%;
+    flex-grow: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 36px 48px;
+}
+
+/* ---------- TOP BAR ---------- */
+.top-bar {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.lap-group {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.lap-label {
+    font-size: 62px;
+    -unity-font-style: bold;
+    color: #F8FAFC;
+    letter-spacing: -2px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: upper-left;
+}
+
+.cp-label {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgba(148, 163, 184, 0.92);
+    letter-spacing: 2px;
+    margin-top: -4px;
+    padding: 0;
+}
+
+.top-right-group {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.icon-btn {
+    width: 54px;
+    height: 54px;
+    margin-right: 26px;
+    margin-top: 8px;
+    padding: 0;
+    border-radius: 14px;
+    background-color: rgba(15, 23, 42, 0.78);
+    border-width: 1.5px;
+    border-color: rgba(148, 163, 184, 0.28);
+    color: #F1F5F9;
+    font-size: 22px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    transition-property: background-color, scale;
+    transition-duration: 0.12s;
+}
+
+.icon-btn:hover {
+    background-color: rgba(30, 41, 59, 0.95);
+    scale: 1.06 1.06;
+}
+
+.icon-btn:active {
+    scale: 0.95 0.95;
+}
+
+.timer-stack {
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.timer-label {
+    font-size: 62px;
+    -unity-font-style: bold;
+    color: #F8FAFC;
+    letter-spacing: -1px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: upper-right;
+}
+
+.target-label {
+    font-size: 20px;
+    -unity-font-style: bold;
+    color: rgba(148, 163, 184, 0.88);
+    letter-spacing: 1.5px;
+    margin-top: -4px;
+    padding: 0;
+    -unity-text-align: upper-right;
+}
+
+/* ---------- START COUNTDOWN LIGHTS ---------- */
+.start-lights {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 156px;
+    align-items: center;
+}
+
+.lamp-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 28px;
+    border-radius: 999px;
+    background-color: rgba(15, 23, 42, 0.78);
+    border-width: 1.5px;
+    border-color: rgba(148, 163, 184, 0.24);
+}
+
+.lamp {
+    width: 54px;
+    height: 54px;
+    border-radius: 27px;
+    margin-left: 14px;
+    margin-right: 14px;
+    background-color: rgba(51, 65, 85, 0.75);
+    border-width: 2px;
+    border-color: rgba(148, 163, 184, 0.30);
+    transition-property: background-color, border-color, scale;
+    transition-duration: 0.14s;
+}
+
+.lamp-red {
+    background-color: #FF4D4D;
+    border-color: #FCA5A5;
+    scale: 1.08 1.08;
+}
+
+.lamp-go {
+    background-color: #2DD4BF;
+    border-color: #99F6E4;
+    scale: 1.12 1.12;
+}
+
+.go-label {
+    margin-top: 14px;
+    font-size: 32px;
+    -unity-font-style: bold;
+    letter-spacing: 4px;
+    color: #2DD4BF;
+    -unity-text-align: middle-center;
+}
+
+/* ---------- CHECKPOINT SPLIT TOAST ---------- */
+.split-toast {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 128px;
+    align-items: center;
+}
+
+.split-tag {
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 2.5px;
+    color: rgba(148, 163, 184, 0.92);
+    margin-bottom: 4px;
+}
+
+.split-delta {
+    font-size: 34px;
+    -unity-font-style: bold;
+    color: #F8FAFC;
+    padding: 6px 24px;
+    border-radius: 999px;
+    background-color: rgba(15, 23, 42, 0.88);
+    border-width: 1.5px;
+    border-color: rgba(148, 163, 184, 0.24);
+}
+
+.split-ahead {
+    color: #2DD4BF;
+    border-color: rgba(45, 212, 191, 0.60);
+}
+
+.split-behind {
+    color: #FB7185;
+    border-color: rgba(251, 113, 133, 0.60);
+}
+
+/* ---------- BOTTOM SPEEDOMETER ---------- */
+.speed-dock {
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.speed-pill {
+    flex-direction: row;
+    align-items: center;
+    padding: 12px 22px;
+    border-radius: 14px;
+    background-color: rgba(11, 17, 32, 0.92);
+    border-width: 1.5px;
+    border-color: rgba(148, 163, 184, 0.28);
+    border-bottom-width: 3px;
+    border-bottom-color: #FF5A36;
+}
+
+.speed-bars {
+    flex-direction: row;
+    align-items: center;
+    margin-right: 18px;
+}
+
+.speed-seg {
+    width: 9px;
+    height: 24px;
+    border-radius: 2px;
+    margin-right: 4px;
+    background-color: rgba(71, 85, 105, 0.45);
+    transition-property: background-color;
+    transition-duration: 0.08s;
+}
+
+.speed-seg-active {
+    background-color: #FF5A36;
+}
+
+.speed-seg-peak {
+    background-color: #2DD4BF;
+}
+
+.speed-readout {
+    flex-direction: row;
+    align-items: flex-end;
+    min-width: 104px;
+    justify-content: flex-end;
+}
+
+.speed-value {
+    font-size: 38px;
+    -unity-font-style: bold;
+    color: #FF5A36;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: lower-right;
+}
+
+.speed-unit {
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: rgba(148, 163, 184, 0.92);
+    letter-spacing: 1.5px;
+    margin-left: 6px;
+    margin-bottom: 5px;
+    padding: 0;
+}
+
+/* ---------- OVERLAYS (PAUSE & FINISH) ---------- */
+.modal-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(7, 11, 21, 0.80);
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-card {
+    width: 620px;
+    padding: 46px 52px;
+    border-radius: 28px;
+    background-color: rgba(15, 23, 42, 0.96);
+    border-width: 1.5px;
+    border-color: rgba(148, 163, 184, 0.24);
+    align-items: center;
+}
+
+.compact-card {
+    width: 480px;
+}
+
+.modal-title {
+    font-size: 56px;
+    -unity-font-style: bold-and-italic;
+    color: #F8FAFC;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    -unity-text-align: middle-center;
+}
+
+.modal-subtitle {
+    font-size: 19px;
+    -unity-font-style: bold;
+    color: rgba(148, 163, 184, 0.88);
+    letter-spacing: 2px;
+    margin-bottom: 34px;
+    -unity-text-align: middle-center;
+}
+
+.finish-title {
+    font-size: 66px;
+    -unity-font-style: bold-and-italic;
+    color: #FF5A36;
+    letter-spacing: 2px;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+}
+
+.finish-title-best {
+    color: #2DD4BF;
+}
+
+.finish-time {
+    font-size: 58px;
+    -unity-font-style: bold-and-italic;
+    color: #F8FAFC;
+    letter-spacing: -1px;
+    margin-top: -6px;
+    margin-bottom: 28px;
+    -unity-text-align: middle-center;
+}
+
+.stats-box {
+    width: 100%;
+    padding: 18px 26px;
+    border-radius: 18px;
+    background-color: rgba(11, 17, 32, 0.78);
+    border-width: 1px;
+    border-color: rgba(148, 163, 184, 0.16);
+    margin-bottom: 30px;
+}
+
+.stat-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(148, 163, 184, 0.12);
+}
+
+.stat-row-last {
+    border-bottom-width: 0;
+}
+
+.stat-key {
+    font-size: 19px;
+    -unity-font-style: bold;
+    color: rgba(148, 163, 184, 0.90);
+    letter-spacing: 1.5px;
+}
+
+.stat-val {
+    font-size: 21px;
+    -unity-font-style: bold;
+    color: #F1F5F9;
+}
+
+.accent-teal {
+    color: #2DD4BF;
+}
+
+.accent-coral {
+    color: #FB7185;
+}
+
+/* ---------- MEDAL CHIPS ---------- */
+.medal-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.medal-name-label {
+    font-size: 18px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    color: rgba(148, 163, 184, 0.72);
+    margin-right: 8px;
+    -unity-text-align: middle-right;
+}
+
+.medal-name-bronze {
+    color: #FDBA74;
+}
+
+.medal-name-silver {
+    color: #F1F5F9;
+}
+
+.medal-name-gold {
+    color: #FACC15;
+}
+
+.medal-chip {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    margin-left: 8px;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(30, 41, 59, 0.45);
+    border-width: 1.5px;
+    border-color: rgba(100, 116, 139, 0.35);
+    opacity: 0.45;
+    transition-property: background-color, border-color, scale, opacity;
+    transition-duration: 0.14s;
+}
+
+.medal-letter {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: rgba(148, 163, 184, 0.65);
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+}
+
+.medal-letter-earned {
+    color: #0B1120;
+}
+
+.medal-bronze-earned {
+    background-color: #CD7F32;
+    border-color: #FDBA74;
+    border-width: 2.5px;
+    opacity: 1;
+}
+
+.medal-silver-earned {
+    background-color: #CBD5E1;
+    border-color: #FFFFFF;
+    border-width: 2.5px;
+    opacity: 1;
+}
+
+.medal-gold-earned {
+    background-color: #FACC15;
+    border-color: #FEF08A;
+    border-width: 2.5px;
+    opacity: 1;
+}
+
+.medal-top-earned {
+    scale: 1.16 1.16;
+}
+
+/* ---------- BUTTONS ---------- */
+.button-stack {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.action-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 62px;
+    border-radius: 14px;
+    border-width: 0;
+    margin-top: 4px;
+    margin-left: 6px;
+    margin-right: 6px;
+    padding: 0;
+    font-size: 22px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    -unity-text-align: middle-center;
+    transition-property: background-color, scale;
+    transition-duration: 0.12s;
+}
+
+.action-btn:hover {
+    scale: 1.02 1.02;
+}
+
+.action-btn:active {
+    scale: 0.98 0.98;
+}
+
+.btn-primary {
+    background-color: #FF5A36;
+    color: #FFFFFF;
+}
+
+.btn-primary:hover {
+    background-color: #FF7152;
+}
+
+.btn-secondary {
+    background-color: #273449;
+    color: #E2E8F0;
+}
+
+.btn-secondary:hover {
+    background-color: #33435E;
+}
+
+/* Keep .hidden at the bottom so it always overrides display rules */
+.hidden {
+    display: none;
+}

@@ -1,0 +1,988 @@
+fileFormatVersion: 2
+guid: c194982bb31d940788c1bf66396d862f
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 774709929255790496
+    second: SoundIcon_0
+  - first:
+      213: 32350408933542114
+    second: SoundIcon_1
+  - first:
+      213: -1736976399888690659
+    second: SoundIcon_2
+  - first:
+      213: 2611776002731924059
+    second: SoundIcon_3
+  - first:
+      213: 5244649563706245512
+    second: SoundIcon_4
+  - first:
+      213: -8072697427348841239
+    second: SoundIcon_5
+  - first:
+      213: -972121301681095825
+    second: SoundIcon_6
+  - first:
+      213: -588604413272274486
+    second: SoundIcon_7
+  - first:
+      213: 673209730630764736
+    second: SoundIcon_8
+  - first:
+      213: 3928767925266774033
+    second: SoundIcon_9
+  - first:
+      213: 6448093754837622219
+    second: SoundIcon_10
+  - first:
+      213: -8911311450584396769
+    second: SoundIcon_11
+  - first:
+      213: 2853448445870304487
+    second: SoundIcon_12
+  - first:
+      213: 7188838016588539677
+    second: SoundIcon_13
+  - first:
+      213: 7634573453964282075
+    second: SoundIcon_14
+  - first:
+      213: -4646655273337568861
+    second: SoundIcon_15
+  - first:
+      213: -5023461701103187508
+    second: SoundIcon_16
+  - first:
+      213: -4980300500410926252
+    second: SoundIcon_17
+  - first:
+      213: 2944564277966837047
+    second: SoundIcon_18
+  - first:
+      213: 2858608876305982738
+    second: SoundIcon_19
+  - first:
+      213: -743340937277664847
+    second: SoundIcon_20
+  - first:
+      213: 1376295740587416704
+    second: SoundIcon_21
+  - first:
+      213: 4014700623702621083
+    second: SoundIcon_22
+  - first:
+      213: -2182550799903974322
+    second: SoundIcon_23
+  - first:
+      213: -7961195748912112692
+    second: SoundIcon_24
+  - first:
+      213: -4491290972276521376
+    second: SoundIcon_25
+  - first:
+      213: 2464163025952244636
+    second: SoundIcon_26
+  - first:
+      213: -2153640260071695434
+    second: SoundIcon_27
+  - first:
+      213: -6829228963648980272
+    second: SoundIcon_28
+  - first:
+      213: -5587249870277599745
+    second: SoundIcon_29
+  - first:
+      213: -2917703025404656482
+    second: SoundIcon_30
+  - first:
+      213: 2638547692105155377
+    second: SoundIcon_31
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: VisionOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: SoundIcon_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 974
+        width: 130
+        height: 344
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0a76249739250ca00800000000000000
+      internalID: 774709929255790496
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_1
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1071
+        width: 8
+        height: 14
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2e882d8868ee27000800000000000000
+      internalID: 32350408933542114
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_2
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 1103
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d12d56dca2505e7e0800000000000000
+      internalID: -1736976399888690659
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_3
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 1097
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b5ad9bbcf64ee3420800000000000000
+      internalID: 2611776002731924059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_4
+      rect:
+        serializedVersion: 2
+        x: 4
+        y: 965
+        width: 14
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8814e18adfcb8c840800000000000000
+      internalID: 5244649563706245512
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_5
+      rect:
+        serializedVersion: 2
+        x: 8
+        y: 1126
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9ec99a7f57408ff80800000000000000
+      internalID: -8072697427348841239
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_6
+      rect:
+        serializedVersion: 2
+        x: 8
+        y: 1100
+        width: 14
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f6b35be93d45282f0800000000000000
+      internalID: -972121301681095825
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_7
+      rect:
+        serializedVersion: 2
+        x: 14
+        y: 1091
+        width: 10
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ac9cda9976bd4d7f0800000000000000
+      internalID: -588604413272274486
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_8
+      rect:
+        serializedVersion: 2
+        x: 22
+        y: 1076
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0c84595eea8b75900800000000000000
+      internalID: 673209730630764736
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_9
+      rect:
+        serializedVersion: 2
+        x: 24
+        y: 1139
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 118797ecc99c58630800000000000000
+      internalID: 3928767925266774033
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_10
+      rect:
+        serializedVersion: 2
+        x: 30
+        y: 1111
+        width: 6
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bcdd2874b1b3c7950800000000000000
+      internalID: 6448093754837622219
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_11
+      rect:
+        serializedVersion: 2
+        x: 34
+        y: 1107
+        width: 8
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f1ccb092379a45480800000000000000
+      internalID: -8911311450584396769
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_12
+      rect:
+        serializedVersion: 2
+        x: 42
+        y: 1093
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7ec6df84e3c799720800000000000000
+      internalID: 2853448445870304487
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_13
+      rect:
+        serializedVersion: 2
+        x: 46
+        y: 1119
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d1765968612e3c360800000000000000
+      internalID: 7188838016588539677
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_14
+      rect:
+        serializedVersion: 2
+        x: 48
+        y: 1088
+        width: 8
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bd80b2f4b1473f960800000000000000
+      internalID: 7634573453964282075
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_15
+      rect:
+        serializedVersion: 2
+        x: 50
+        y: 1013
+        width: 6
+        height: 7
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3a1c40fd5a3c38fb0800000000000000
+      internalID: -4646655273337568861
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_16
+      rect:
+        serializedVersion: 2
+        x: 54
+        y: 1121
+        width: 10
+        height: 10
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cc907f2c234194ab0800000000000000
+      internalID: -5023461701103187508
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_17
+      rect:
+        serializedVersion: 2
+        x: 66
+        y: 1074
+        width: 6
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 45b7e46e41b62eab0800000000000000
+      internalID: -4980300500410926252
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_18
+      rect:
+        serializedVersion: 2
+        x: 337
+        y: 0
+        width: 724
+        height: 1506
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 735948e1c913dd820800000000000000
+      internalID: 2944564277966837047
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_19
+      rect:
+        serializedVersion: 2
+        x: 1124
+        y: 806
+        width: 179
+        height: 436
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2152fff90a1dba720800000000000000
+      internalID: 2858608876305982738
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_20
+      rect:
+        serializedVersion: 2
+        x: 1268
+        y: 660
+        width: 239
+        height: 726
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1b11f8e1b5f1fa5f0800000000000000
+      internalID: -743340937277664847
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_21
+      rect:
+        serializedVersion: 2
+        x: 1400
+        y: 0
+        width: 582
+        height: 1989
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 08c98932fa5991310800000000000000
+      internalID: 1376295740587416704
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_22
+      rect:
+        serializedVersion: 2
+        x: 1711
+        y: 1052
+        width: 11
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b9b755b42f417b730800000000000000
+      internalID: 4014700623702621083
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_23
+      rect:
+        serializedVersion: 2
+        x: 1712
+        y: 1014
+        width: 8
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e4c9a737c9506b1e0800000000000000
+      internalID: -2182550799903974322
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_24
+      rect:
+        serializedVersion: 2
+        x: 1718
+        y: 985
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ccb5eb685a6248190800000000000000
+      internalID: -7961195748912112692
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_25
+      rect:
+        serializedVersion: 2
+        x: 20
+        y: 257
+        width: 41
+        height: 89
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0660a8618aabba1c0800000000000000
+      internalID: -4491290972276521376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_26
+      rect:
+        serializedVersion: 2
+        x: 986
+        y: 258
+        width: 21
+        height: 12
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c9309866737723220800000000000000
+      internalID: 2464163025952244636
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_27
+      rect:
+        serializedVersion: 2
+        x: 1037
+        y: 117
+        width: 72
+        height: 95
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6bb527c089bbc12e0800000000000000
+      internalID: -2153640260071695434
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_28
+      rect:
+        serializedVersion: 2
+        x: 1114
+        y: 0
+        width: 196
+        height: 214
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0dab4ebb074b931a0800000000000000
+      internalID: -6829228963648980272
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_29
+      rect:
+        serializedVersion: 2
+        x: 1887
+        y: 63
+        width: 98
+        height: 98
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ffd91c278d91672b0800000000000000
+      internalID: -5587249870277599745
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_30
+      rect:
+        serializedVersion: 2
+        x: 1114
+        y: 74
+        width: 66
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e944caa9e8c3287d0800000000000000
+      internalID: -2917703025404656482
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: SoundIcon_31
+      rect:
+        serializedVersion: 2
+        x: 1092
+        y: 1
+        width: 94
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 133cad675210e9420800000000000000
+      internalID: 2638547692105155377
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      SoundIcon_0: 774709929255790496
+      SoundIcon_1: 32350408933542114
+      SoundIcon_10: 6448093754837622219
+      SoundIcon_11: -8911311450584396769
+      SoundIcon_12: 2853448445870304487
+      SoundIcon_13: 7188838016588539677
+      SoundIcon_14: 7634573453964282075
+      SoundIcon_15: -4646655273337568861
+      SoundIcon_16: -5023461701103187508
+      SoundIcon_17: -4980300500410926252
+      SoundIcon_18: 2944564277966837047
+      SoundIcon_19: 2858608876305982738
+      SoundIcon_2: -1736976399888690659
+      SoundIcon_20: -743340937277664847
+      SoundIcon_21: 1376295740587416704
+      SoundIcon_22: 4014700623702621083
+      SoundIcon_23: -2182550799903974322
+      SoundIcon_24: -7961195748912112692
+      SoundIcon_25: -4491290972276521376
+      SoundIcon_26: 2464163025952244636
+      SoundIcon_27: -2153640260071695434
+      SoundIcon_28: -6829228963648980272
+      SoundIcon_29: -5587249870277599745
+      SoundIcon_3: 2611776002731924059
+      SoundIcon_30: -2917703025404656482
+      SoundIcon_31: 2638547692105155377
+      SoundIcon_4: 5244649563706245512
+      SoundIcon_5: -8072697427348841239
+      SoundIcon_6: -972121301681095825
+      SoundIcon_7: -588604413272274486
+      SoundIcon_8: 673209730630764736
+      SoundIcon_9: 3928767925266774033
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

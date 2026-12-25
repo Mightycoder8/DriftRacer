@@ -1,0 +1,118 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/UI/DriftRacerHUD.uss" />
+
+    <ui:VisualElement name="hud-root" class="hud-root" picking-mode="Ignore">
+
+        <!-- TOP HUD BAR -->
+        <ui:VisualElement name="top-bar" class="top-bar" picking-mode="Ignore">
+            <ui:VisualElement name="lap-group" class="lap-group" picking-mode="Ignore">
+                <ui:Label name="lap-label" text="1/1" class="lap-label" picking-mode="Ignore" />
+                <ui:Label name="cp-label" text="LV 1 · CP 0/5" class="cp-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <ui:VisualElement name="top-right-group" class="top-right-group" picking-mode="Ignore">
+                <ui:Button name="pause-btn" text="II" class="icon-btn" />
+                <ui:VisualElement name="timer-stack" class="timer-stack" picking-mode="Ignore">
+                    <ui:Label name="timer-label" text="0.000" class="timer-label" picking-mode="Ignore" />
+                    <ui:Label name="target-label" text="GOLD 0.000" class="target-label" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- START COUNTDOWN LIGHTS -->
+        <ui:VisualElement name="start-lights" class="start-lights hidden" picking-mode="Ignore">
+            <ui:VisualElement name="lamp-row" class="lamp-row" picking-mode="Ignore">
+                <ui:VisualElement name="lamp-0" class="lamp" picking-mode="Ignore" />
+                <ui:VisualElement name="lamp-1" class="lamp" picking-mode="Ignore" />
+                <ui:VisualElement name="lamp-2" class="lamp" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="go-label" text="" class="go-label" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- CHECKPOINT SPLIT DELTA TOAST -->
+        <ui:VisualElement name="split-toast" class="split-toast hidden" picking-mode="Ignore">
+            <ui:Label name="split-tag" text="SPLIT 1" class="split-tag" picking-mode="Ignore" />
+            <ui:Label name="split-delta" text="-0.120s" class="split-delta" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- BOTTOM SEGMENTED SPEEDOMETER PILL -->
+        <ui:VisualElement name="speed-dock" class="speed-dock" picking-mode="Ignore">
+            <ui:VisualElement name="speed-pill" class="speed-pill" picking-mode="Ignore">
+                <ui:VisualElement name="speed-bars" class="speed-bars" picking-mode="Ignore">
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                    <ui:VisualElement class="speed-seg" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="speed-readout" picking-mode="Ignore">
+                    <ui:Label name="speed-value" text="0" class="speed-value" picking-mode="Ignore" />
+                    <ui:Label text="KPH" class="speed-unit" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- PAUSE OVERLAY -->
+        <ui:VisualElement name="pause-overlay" class="modal-overlay hidden">
+            <ui:VisualElement class="modal-card compact-card">
+                <ui:Label text="PAUSED" class="modal-title" />
+                <ui:Label name="pause-track-label" text="TRACK 1" class="modal-subtitle" />
+                <ui:VisualElement class="button-stack">
+                    <ui:Button name="resume-btn" text="RESUME" class="action-btn btn-primary" />
+                    <ui:Button name="pause-restart-btn" text="RESTART" class="action-btn btn-secondary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- FINISH OVERLAY -->
+        <ui:VisualElement name="finish-overlay" class="modal-overlay hidden">
+            <ui:VisualElement class="modal-card">
+                <ui:Label name="finish-title" text="FINISHED" class="finish-title" />
+                <ui:Label name="finish-time" text="0.000s" class="finish-time" />
+
+                <ui:VisualElement class="stats-box">
+                    <ui:VisualElement class="stat-row">
+                        <ui:Label text="MEDAL" class="stat-key" />
+                        <ui:VisualElement class="medal-row">
+                            <ui:Label name="medal-label" text="NONE" class="medal-name-label" picking-mode="Ignore" />
+                            <ui:VisualElement name="medal-bronze" class="medal-chip">
+                                <ui:Label name="medal-bronze-text" text="B" class="medal-letter" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="medal-silver" class="medal-chip">
+                                <ui:Label name="medal-silver-text" text="S" class="medal-letter" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="medal-gold" class="medal-chip">
+                                <ui:Label name="medal-gold-text" text="G" class="medal-letter" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="stat-row">
+                        <ui:Label text="VS PB" class="stat-key" />
+                        <ui:Label name="finish-delta" text="NEW PB" class="stat-val accent-teal" />
+                    </ui:VisualElement>
+
+                    <ui:VisualElement class="stat-row stat-row-last">
+                        <ui:Label text="TRACK" class="stat-key" />
+                        <ui:Label name="finish-track" text="LV 1 · SWITCHBACK OVAL" class="stat-val" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="button-stack">
+                    <ui:Button name="retry-btn" text="RETRY" class="action-btn btn-primary" />
+                    <ui:Button name="next-btn" text="NEXT TRACK" class="action-btn btn-secondary" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>
