@@ -118,24 +118,19 @@ public class RaceManager : MonoBehaviour
 
     void Start()
     {
-        // Check if opened in WebGL via a shared #c=... friend challenge link -> open directly in Compete mode
-        string launchHash = ChallengeCodec.GetLaunchUrlHash();
-        if (!string.IsNullOrEmpty(launchHash) && LoadChallengeFromLink(launchHash, out string summary))
-        {
-            if (gameUI != null)
-            {
-                gameUI.ShowCompeteChallengeLoaded(summary);
-                if (raceAudio != null)
-                    raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Home);
-                return;
-            }
-        }
-
+        // Note: Shared #c=... launch links are checked by DriftRacerGameUIController.Start()
+        // because RaceManager starts disabled while on Home. Keep standalone fallback here.
         if (gameUI == null)
         {
+            string launchHash = ChallengeCodec.GetLaunchUrlHash();
+            if (!string.IsNullOrEmpty(launchHash) && LoadChallengeFromLink(launchHash, out _))
+            {
+                StartPreviewedCompeteRace();
+                return;
+            }
             StartRace();
         }
-        else
+        else if (!hasActiveChallenge)
         {
             StopCarImmediate();
             if (raceAudio != null)
@@ -346,8 +341,9 @@ public class RaceManager : MonoBehaviour
             trackGenerator.GenerateNewLevel(trackGenerator.currentLevel);
     }
 
-    /// <summary>Decodes a friend's shared #c=... link, rebuilds the exact track, and loads their ghost.</summary>
-    public bool LoadChallengeFromLink(string urlOrCode, out string summary)
+    /// <summary>Decodes a friend's shared #c=... link, rebuilds the exact track, and loads their ghost.
+    /// When frameForPreview is false, snaps camera straight to car for immediate race launch.</summary>
+    public bool LoadChallengeFromLink(string urlOrCode, out string summary, bool frameForPreview = true)
     {
         summary = string.Empty;
         if (!ChallengeCodec.TryDecode(urlOrCode, out var data))
@@ -358,7 +354,11 @@ public class RaceManager : MonoBehaviour
         raceActive = false;
         raceFinished = false;
         isPaused = false;
+        isTutorialActive = false;
         bestSplits = null;
+
+        if (gameUI != null)
+            gameUI.HideTutorialPrompt();
 
         if (ghostRunner != null)
         {
@@ -375,7 +375,11 @@ public class RaceManager : MonoBehaviour
                 trackGenerator.GenerateCustomTrack(data.seedOrLevel, data.laps, data.checkpoints);
             else
                 trackGenerator.GenerateNewLevel(data.seedOrLevel);
-            FramePreviewCamera();
+
+            if (frameForPreview)
+                FramePreviewCamera();
+            else
+                ClearPreviewCamera(true);
         }
 
         summary = $"BEAT {FormatTime(data.targetTime)} ({data.laps} LAP{(data.laps > 1 ? "S" : "")}, {data.checkpoints} CPs)";
@@ -553,6 +557,10 @@ public class RaceManager : MonoBehaviour
 
     void Update()
     {
+        // Unlock WebGL Web Audio cleanly on the first keypress, click, or touch
+        if (raceAudio != null && (Input.anyKeyDown || Input.touchCount > 0 || Input.GetMouseButtonDown(0)))
+            raceAudio.EnsureMusicStarted();
+
         // Zero-friction instant restart anytime
         if (Input.GetKeyDown(KeyCode.R))
         {

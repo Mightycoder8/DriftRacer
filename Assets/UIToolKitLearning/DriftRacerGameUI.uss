@@ -1497,3 +1497,277 @@ IntegerField {
     margin: 0;
     padding: 0;
 }
+
+/* =========================================================
+   RESPONSIVE BREAKPOINTS (COMPACT LANDSCAPE & PORTRAIT PHONE)
+   ========================================================= */
+
+/* Square / 4:3 / Narrow Landscape Windows */
+.layout-compact .title-label {
+    font-size: 96px;
+}
+
+/* Portrait Mobile Phones (1080px reference width) */
+.layout-portrait .design-stage {
+    background-color: #F5C400;
+}
+
+.layout-portrait .bg-layer {
+    background-color: #F5C400;
+}
+
+.layout-portrait .title-label {
+    left: 4%;
+    top: 7.5%;
+    width: 92%;
+    height: 11%;
+    font-size: 118px;
+    letter-spacing: 2px;
+    -unity-text-align: middle-center;
+}
+
+.layout-portrait .drift-car {
+    left: 11%;
+    top: 19.5%;
+    width: 78%;
+    height: 26%;
+}
+
+.layout-portrait .home-challenge-banner {
+    left: 8%;
+    top: 46.5%;
+    width: 84%;
+}
+
+.layout-portrait .play-btn {
+    left: 8%;
+    top: 52.0%;
+    width: 84%;
+    height: 7.4%;
+}
+
+.layout-portrait .compete-btn {
+    left: 8%;
+    top: 61.8%;
+    width: 84%;
+    height: 6.4%;
+}
+
+.layout-portrait .sound-btn {
+    left: 8%;
+    top: 70.6%;
+    width: 40%;
+    height: 6.0%;
+}
+
+.layout-portrait .exit-btn {
+    left: 52%;
+    top: 70.6%;
+    width: 40%;
+    height: 6.0%;
+}
+
+.layout-portrait .btn-primary-label {
+    font-size: 52px;
+}
+
+.layout-portrait .btn-compete-label {
+    font-size: 36px;
+}
+
+.layout-portrait .btn-secondary-label {
+    font-size: 28px;
+}
+
+.layout-portrait .home-tutorial-btn {
+    right: 26px;
+    top: 26px;
+    padding: 12px 22px;
+}
+
+.layout-portrait .home-tutorial-label {
+    font-size: 20px;
+}
+
+/* Portrait Compete Setup (docked cleanly at bottom; track preview framed in top half) */
+.layout-portrait .compete-layer {
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-left: 24px;
+    padding-right: 24px;
+    padding-bottom: 34px;
+}
+
+.layout-portrait .compete-card {
+    width: 100%;
+    padding: 24px 26px 24px 26px;
+}
+
+.layout-portrait .compete-title {
+    font-size: 44px;
+}
+
+.layout-portrait .compete-subtitle {
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+.layout-portrait .compete-preview-pill {
+    padding: 10px 14px;
+    margin-bottom: 14px;
+}
+
+.layout-portrait .compete-choice-row {
+    margin-bottom: 14px;
+}
+
+.layout-portrait .choice-btn,
+.layout-portrait .stepper-btn,
+.layout-portrait .stepper-input {
+    height: 54px;
+}
+
+.layout-portrait .compete-generate-btn {
+    height: 58px;
+    margin-bottom: 14px;
+}
+
+/* Portrait In-Game HUD */
+.layout-portrait .top-hud {
+    padding: 24px 20px 0 20px;
+}
+
+.layout-portrait .hud-pill--left {
+    padding: 10px 16px;
+}
+
+.layout-portrait .hud-meta {
+    font-size: 24px;
+}
+
+.layout-portrait .hud-pill--right {
+    min-width: 196px;
+    padding: 8px 16px;
+}
+
+.layout-portrait .hud-target {
+    font-size: 17px;
+}
+
+.layout-portrait .hud-timer {
+    font-size: 36px;
+}
+
+.layout-portrait .pause-icon-btn {
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
+    margin-right: 10px;
+}
+
+.layout-portrait .lamps-root {
+    scale: 0.72 0.72;
+    transform-origin: top center;
+}
+
+.layout-portrait .delta-group {
+    top: 108px;
+}
+
+.layout-portrait .delta-pill {
+    font-size: 22px;
+    padding: 5px 14px;
+}
+
+.layout-portrait .tutorial-banner {
+    top: 172px;
+    padding-left: 20px;
+    padding-right: 20px;
+}
+
+.layout-portrait .tutorial-card {
+    max-width: 100%;
+    padding: 14px 16px;
+}
+
+.layout-portrait .tutorial-step-label {
+    font-size: 15px;
+}
+
+.layout-portrait .tutorial-hint-label {
+    font-size: 19px;
+    white-space: normal;
+}
+
+.layout-portrait .stuck-prompt {
+    bottom: 248px;
+}
+
+.layout-portrait .speed-dock {
+    margin-bottom: 36px;
+}
+
+.layout-portrait .speed-bar-panel {
+    scale: 1.05 1.05;
+    transform-origin: bottom center;
+}
+
+/* Portrait Finish & Pause Modals */
+.layout-portrait .finish-modal {
+    width: 980px;
+    max-width: 94%;
+    min-height: 620px;
+    padding: 36px 34px 36px 34px;
+}
+
+.layout-portrait .pause-modal {
+    width: 900px;
+    max-width: 92%;
+    min-height: 360px;
+}
+
+.layout-portrait .finish-title {
+    font-size: 62px;
+}
+
+.layout-portrait .finish-subtitle {
+    font-size: 18px;
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+.layout-portrait .finish-time {
+    font-size: 72px;
+}
+
+.layout-portrait .finish-telemetry {
+    font-size: 17px;
+}
+
+.layout-portrait .modal-btn {
+    height: 64px;
+    padding: 0 8px;
+}
+
+.layout-portrait .modal-btn-label {
+    font-size: 20px;
+}
+
+.layout-portrait .share-link-row {
+    height: 54px;
+}
+
+.layout-portrait .share-link-field {
+    height: 54px;
+}
+
+.layout-portrait .copy-link-btn {
+    height: 54px;
+    width: 130px;
+}
+
+.layout-portrait .splash-logo-image {
+    width: 820px;
+    height: 540px;
+}

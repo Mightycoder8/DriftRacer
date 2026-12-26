@@ -177,6 +177,9 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Coroutine transitionRoutine;
     private Coroutine splashRoutine;
     private bool skipSplashRequested;
+    private bool pendingDirectChallengeLaunch;
+    private int lastLayoutWidth;
+    private int lastLayoutHeight;
     private static bool hasShownSplashThisSession;
     private readonly List<SmokePuff> activeSmoke = new List<SmokePuff>();
 
@@ -197,12 +200,37 @@ public class DriftRacerGameUIController : MonoBehaviour
 
         isMuted = AudioListener.volume <= 0.001f;
         RefreshSoundUI();
+        UpdateResponsiveLayout(force: true);
         ShowHome();
+    }
+
+    void Start()
+    {
+        // Runs after ALL Awake() calls (TrackGenerator, RaceManager, GhostRunner, Car),
+        // and always executes even though ShowHome() disables RaceManager.
+        string launchHash = ChallengeCodec.GetLaunchUrlHash();
+        bool loadedSharedLink = !string.IsNullOrEmpty(launchHash)
+            && raceManager != null
+            && raceManager.LoadChallengeFromLink(launchHash, out _, frameForPreview: false);
+
+        if (loadedSharedLink)
+        {
+            pendingDirectChallengeLaunch = true;
+            ShowRaceHUD();
+        }
+        else
+        {
+            pendingDirectChallengeLaunch = false;
+        }
 
         if (playStudioSplash && !hasShownSplashThisSession && studioSplashLogo != null && splashOverlay != null)
         {
             hasShownSplashThisSession = true;
             splashRoutine = StartCoroutine(PlayStudioSplashRoutine());
+        }
+        else if (pendingDirectChallengeLaunch)
+        {
+            LaunchPendingDirectChallenge();
         }
     }
 
@@ -229,8 +257,65 @@ public class DriftRacerGameUIController : MonoBehaviour
 
     void Update()
     {
+        if (Screen.width != lastLayoutWidth || Screen.height != lastLayoutHeight)
+            UpdateResponsiveLayout(force: false);
+
         if (splashRoutine != null && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape)))
             skipSplashRequested = true;
+    }
+
+    void UpdateResponsiveLayout(bool force)
+    {
+        if (!force && Screen.width == lastLayoutWidth && Screen.height == lastLayoutHeight)
+            return;
+
+        lastLayoutWidth = Screen.width;
+        lastLayoutHeight = Screen.height;
+
+        float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : (16f / 9f);
+        bool isPortrait = aspect < 1.15f;
+        bool isCompact = !isPortrait && aspect < 1.52f;
+
+        if (uiDocument != null && uiDocument.panelSettings != null)
+        {
+            uiDocument.panelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            if (isPortrait)
+            {
+                uiDocument.panelSettings.referenceResolution = new Vector2Int(1080, 1920);
+                uiDocument.panelSettings.match = 0.0f; // Fit 1080 width cleanly on any portrait phone
+            }
+            else
+            {
+                uiDocument.panelSettings.referenceResolution = new Vector2Int(1920, 1080);
+                uiDocument.panelSettings.match = aspect >= 1.77f ? 1.0f : 0.0f;
+            }
+        }
+
+        if (screenRoot != null)
+        {
+            screenRoot.EnableInClassList("layout-portrait", isPortrait);
+            screenRoot.EnableInClassList("layout-compact", isCompact);
+        }
+
+        // On portrait phones hide the 16:9 stretched background plate so crisp racing yellow shines cleanly
+        if (bgLayer != null)
+        {
+            if (isPortrait)
+                bgLayer.style.backgroundImage = StyleKeyword.None;
+            else if (backgroundTexture != null)
+                bgLayer.style.backgroundImage = new StyleBackground(backgroundTexture);
+        }
+    }
+
+    void LaunchPendingDirectChallenge()
+    {
+        pendingDirectChallengeLaunch = false;
+        ShowRaceHUD();
+        if (raceManager != null)
+        {
+            raceManager.enabled = true;
+            raceManager.StartPreviewedCompeteRace();
+        }
     }
 
     void EnsurePanelSettings()
@@ -1114,6 +1199,9 @@ public class DriftRacerGameUIController : MonoBehaviour
         splashOverlay.style.display = DisplayStyle.None;
         splashOverlay.style.opacity = 1f;
         splashRoutine = null;
+
+        if (pendingDirectChallengeLaunch)
+            LaunchPendingDirectChallenge();
     }
 
     void OnHomeTutorialClicked()

@@ -25,8 +25,12 @@ public class CameraFollow2D : MonoBehaviour
     private Vector3 velocity = Vector3.zero;
 
     private bool isPreviewMode;
+    private Bounds lastPreviewBounds;
+    private float lastPanelCoverage = 0.28f;
     private Vector3 previewPosition;
     private float previewOrthoSize = 24f;
+    private int lastScreenW;
+    private int lastScreenH;
 
     void Awake()
     {
@@ -48,21 +52,47 @@ public class CameraFollow2D : MonoBehaviour
         targetRb = target != null ? target.GetComponent<Rigidbody2D>() : null;
     }
 
-    /// <summary>Frames the entire generated track cleanly on the right side of the viewport for Compete preview.</summary>
-    public void SetPreviewBounds(Bounds trackBounds, float leftPanelCoverage = 0.28f)
+    /// <summary>Frames the entire generated track cleanly around the Compete panel
+    /// (right side on landscape screens, top half on portrait phone screens).</summary>
+    public void SetPreviewBounds(Bounds trackBounds, float panelCoverage = 0.28f)
     {
         if (cam == null) cam = GetComponent<Camera>();
         isPreviewMode = true;
+        lastPreviewBounds = trackBounds;
+        lastPanelCoverage = panelCoverage;
+        RecomputePreviewFraming();
+    }
 
+    void RecomputePreviewFraming()
+    {
+        lastScreenW = Screen.width;
+        lastScreenH = Screen.height;
         float aspect = cam != null && cam.aspect > 0.1f ? cam.aspect : (16f / 9f);
-        float halfH = trackBounds.extents.y * 1.12f;
-        float visibleWidthFraction = Mathf.Clamp(1f - leftPanelCoverage, 0.45f, 1f);
-        float halfW = (trackBounds.extents.x * 1.15f) / (aspect * visibleWidthFraction);
 
-        previewOrthoSize = Mathf.Clamp(Mathf.Max(halfH, halfW), 16f, 88f);
-        // Shift camera slightly left so the track appears centered in the right open area
-        float worldShiftX = previewOrthoSize * aspect * (leftPanelCoverage * 0.52f);
-        previewPosition = new Vector3(trackBounds.center.x - worldShiftX, trackBounds.center.y, -10f);
+        if (aspect < 1.15f)
+        {
+            // Portrait phone: Compete card docks at bottom ~52%, frame track in top ~48%
+            float bottomCoverage = 0.52f;
+            float visibleHeightFrac = 1f - bottomCoverage;
+            float halfH = (lastPreviewBounds.extents.y * 1.16f) / visibleHeightFrac;
+            float halfW = (lastPreviewBounds.extents.x * 1.14f) / Mathf.Max(0.35f, aspect);
+            previewOrthoSize = Mathf.Clamp(Mathf.Max(halfH, halfW), 18f, 110f);
+
+            // Shift camera slightly DOWN so track appears centered in the TOP open area
+            float worldShiftY = previewOrthoSize * (bottomCoverage * 0.85f);
+            previewPosition = new Vector3(lastPreviewBounds.center.x, lastPreviewBounds.center.y - worldShiftY, -10f);
+        }
+        else
+        {
+            // Landscape: Compete card docks on left ~28%, frame track in right ~72%
+            float halfH = lastPreviewBounds.extents.y * 1.12f;
+            float visibleWidthFraction = Mathf.Clamp(1f - lastPanelCoverage, 0.45f, 1f);
+            float halfW = (lastPreviewBounds.extents.x * 1.15f) / (aspect * visibleWidthFraction);
+
+            previewOrthoSize = Mathf.Clamp(Mathf.Max(halfH, halfW), 16f, 88f);
+            float worldShiftX = previewOrthoSize * aspect * (lastPanelCoverage * 0.52f);
+            previewPosition = new Vector3(lastPreviewBounds.center.x - worldShiftX, lastPreviewBounds.center.y, -10f);
+        }
     }
 
     public void ClearPreviewMode(bool snapToTarget = false)
@@ -73,14 +103,29 @@ public class CameraFollow2D : MonoBehaviour
         {
             transform.position = new Vector3(target.position.x, target.position.y, -10f);
             if (cam != null && cam.orthographic)
-                cam.orthographicSize = minZoom;
+                cam.orthographicSize = GetResponsiveMinZoom();
         }
     }
+
+    float GetAspectZoomMultiplier()
+    {
+        if (cam == null) return 1f;
+        float aspect = cam.aspect;
+        // On portrait/narrow screens, zoom out slightly so player still sees upcoming corners left & right
+        if (aspect < 1.15f)
+            return Mathf.Clamp(1.22f / Mathf.Max(0.45f, aspect), 1.0f, 1.85f);
+        return 1f;
+    }
+
+    float GetResponsiveMinZoom() => minZoom * GetAspectZoomMultiplier();
 
     void LateUpdate()
     {
         if (isPreviewMode)
         {
+            if (Screen.width != lastScreenW || Screen.height != lastScreenH)
+                RecomputePreviewFraming();
+
             float dt = Time.unscaledDeltaTime;
             transform.position = Vector3.Lerp(transform.position, previewPosition, dt * 6f);
             if (cam != null && cam.orthographic)
@@ -109,8 +154,9 @@ public class CameraFollow2D : MonoBehaviour
 
         if (cam != null && cam.orthographic)
         {
+            float mult = GetAspectZoomMultiplier();
             float speedRatio = Mathf.Clamp01(currentSpeed / Mathf.Max(0.01f, maxSpeedForZoom));
-            float targetZoom = Mathf.Lerp(minZoom, maxZoom, speedRatio);
+            float targetZoom = Mathf.Lerp(minZoom * mult, maxZoom * mult, speedRatio);
             cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetZoom, zoomSmoothSpeed * Time.deltaTime);
         }
     }
