@@ -28,6 +28,7 @@ public class RaceManager : MonoBehaviour
 
     private const string BestTimeKeyPrefix = "DriftRacer_BestTime_Lv";
     private const string BestMedalKeyPrefix = "DriftRacer_BestMedal_Lv";
+    private const string TutorialDoneKey = "DriftRacer_TutorialCompleted";
 
     private float elapsedTime;
     private float currentTrackBest = float.MaxValue;
@@ -44,6 +45,9 @@ public class RaceManager : MonoBehaviour
     private bool lastRunEarnedGold;
     private bool wasBoostingLastFrame;
     private bool hasActiveChallenge;
+    private bool isTutorialActive;
+    private int tutorialStep;
+    private float tutorialSteerAccum;
     private float challengeTargetTime;
     private int totalCheckpoints;
     private int currentLap = 1;
@@ -51,6 +55,8 @@ public class RaceManager : MonoBehaviour
 
     public bool IsRaceActive => raceActive;
     public bool HasActiveChallenge => hasActiveChallenge;
+    public bool IsTutorialActive => isTutorialActive;
+    public bool IsTutorialCompleted => PlayerPrefs.GetInt(TutorialDoneKey, 0) == 1;
     public float ChallengeTargetTime => challengeTargetTime;
     public float LastFinishedTime => elapsedTime;
 
@@ -187,7 +193,12 @@ public class RaceManager : MonoBehaviour
         isPaused = false;
         raceFinished = false;
         lastRunEarnedGold = false;
+        isTutorialActive = false;
+        tutorialStep = 0;
+        tutorialSteerAccum = 0f;
         elapsedTime = 0f;
+        if (gameUI != null)
+            gameUI.HideTutorialPrompt();
         splitToastTimer = 0f;
         latestPaceDelta = 0f;
         hasPaceDelta = false;
@@ -213,7 +224,8 @@ public class RaceManager : MonoBehaviour
         enabled = false;
     }
 
-    /// <summary>Called behind the black wipe when PLAY is clicked from Home (always normal campaign mode).</summary>
+    /// <summary>Called behind the black wipe when PLAY is clicked from Home.
+    /// Automatically guides brand-new players through the Tutorial Level once.</summary>
     public void StartRaceFromHome()
     {
         ClearPreviewCamera(true);
@@ -222,13 +234,64 @@ public class RaceManager : MonoBehaviour
         if (ghostRunner != null)
             ghostRunner.ClearChallengeGhost();
 
+        if (!IsTutorialCompleted)
+        {
+            StartTutorial();
+            return;
+        }
+
+        isTutorialActive = false;
         if (trackGenerator != null)
         {
-            if (trackGenerator.IsCustomTrack)
+            if (trackGenerator.IsCustomTrack || trackGenerator.IsTutorialTrack)
                 trackGenerator.GenerateNewLevel(trackGenerator.currentLevel);
             else
                 trackGenerator.RebuildCurrentLevel();
         }
+
+        LoadTrackProgress();
+        StartRace();
+    }
+
+    /// <summary>Starts the guided interactive Drift School tutorial level.</summary>
+    public void StartTutorial()
+    {
+        ClearPreviewCamera(true);
+        hasActiveChallenge = false;
+        challengeTargetTime = 0f;
+        isTutorialActive = true;
+        tutorialStep = 0;
+        tutorialSteerAccum = 0f;
+
+        if (ghostRunner != null)
+        {
+            ghostRunner.ClearGhost();
+            ghostRunner.ClearChallengeGhost();
+        }
+
+        if (trackGenerator != null)
+            trackGenerator.GenerateTutorialTrack();
+
+        LoadTrackProgress();
+        StartRace();
+    }
+
+    /// <summary>Skips the tutorial, marks it complete, and jumps straight to Level 1.</summary>
+    public void SkipTutorial()
+    {
+        PlayerPrefs.SetInt(TutorialDoneKey, 1);
+        PlayerPrefs.Save();
+
+        isTutorialActive = false;
+        tutorialStep = 0;
+        if (gameUI != null)
+            gameUI.HideTutorialPrompt();
+
+        if (raceAudio != null)
+            raceAudio.PlayUiClick();
+
+        if (trackGenerator != null)
+            trackGenerator.GenerateNewLevel(0);
 
         LoadTrackProgress();
         StartRace();
@@ -244,6 +307,7 @@ public class RaceManager : MonoBehaviour
         isPaused = false;
         hasActiveChallenge = false;
         challengeTargetTime = 0f;
+        isTutorialActive = false;
         bestSplits = null;
 
         if (ghostRunner != null)
@@ -278,7 +342,7 @@ public class RaceManager : MonoBehaviour
         if (ghostRunner != null)
             ghostRunner.ClearChallengeGhost();
 
-        if (trackGenerator != null && trackGenerator.IsCustomTrack)
+        if (trackGenerator != null && (trackGenerator.IsCustomTrack || trackGenerator.IsTutorialTrack))
             trackGenerator.GenerateNewLevel(trackGenerator.currentLevel);
     }
 
@@ -419,6 +483,16 @@ public class RaceManager : MonoBehaviour
             gameUI.SetRaceActiveHUD(false);
             gameUI.SetSpeedAndBoost(0f, GetMaxDisplayKph(), 0f, false, false);
             gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(0f));
+            if (isTutorialActive)
+            {
+                tutorialStep = 0;
+                tutorialSteerAccum = 0f;
+                RefreshTutorialPromptUI();
+            }
+            else
+            {
+                gameUI.HideTutorialPrompt();
+            }
         }
 
         UpdateTargetUI();
@@ -459,7 +533,7 @@ public class RaceManager : MonoBehaviour
             trackGenerator.ActiveCrowd.TriggerCheer(0.85f);
 
         raceActive = true;
-        if (ghostRunner != null)
+        if (ghostRunner != null && !isTutorialActive)
         {
             // Chase Gold Pace Ghost until the player records a PB faster than Gold, then chase Cyan PB Ghost!
             bool preferPb = ghostRunner.HasBestGhost && trackGenerator != null && currentTrackBest <= trackGenerator.GoldTime;
@@ -532,6 +606,9 @@ public class RaceManager : MonoBehaviour
             gameUI.SetSpeedAndBoost(speedKph, maxKph, boostFill, isSliding, isBoosting);
         }
 
+        if (isTutorialActive)
+            UpdateTutorialGuidance(boostFill, isBoosting);
+
         UpdateStuckRecovery();
 
         if (ghostRunner != null)
@@ -557,6 +634,60 @@ public class RaceManager : MonoBehaviour
                 if (hud != null) hud.HideSplitToast();
                 if (gameUI != null) gameUI.HideSplitToast();
             }
+        }
+    }
+
+    void UpdateTutorialGuidance(float boostFill, bool isBoosting)
+    {
+        if (tutorialStep == 0)
+        {
+            float steer = Mathf.Abs(Input.GetAxisRaw("Horizontal"));
+            bool touching = Input.touchCount > 0;
+            if (steer > 0.1f || touching)
+                tutorialSteerAccum += Time.deltaTime;
+
+            if (tutorialSteerAccum >= 0.45f)
+            {
+                tutorialStep = 1;
+                if (raceAudio != null) raceAudio.PlaySplit(true);
+                RefreshTutorialPromptUI();
+            }
+        }
+        else if (tutorialStep == 1)
+        {
+            if (boostFill >= 0.65f || isBoosting)
+            {
+                tutorialStep = 2;
+                if (raceAudio != null) raceAudio.PlaySplit(true);
+                RefreshTutorialPromptUI();
+            }
+        }
+    }
+
+    void RefreshTutorialPromptUI()
+    {
+        if (gameUI == null || !isTutorialActive) return;
+
+        switch (tutorialStep)
+        {
+            case 0:
+                gameUI.ShowTutorialPrompt(
+                    "TUTORIAL 1/3 · STEERING",
+                    "AUTO-GAS IS ON — HOLD A / D (OR ARROWS / TAP SIDES) TO STEER"
+                );
+                break;
+            case 1:
+                gameUI.ShowTutorialPrompt(
+                    "TUTORIAL 2/3 · DRIFT BAR",
+                    "HOLD A TURN TO SLIDE & FILL THE YELLOW DRIFT BAR TO 100%"
+                );
+                break;
+            default:
+                gameUI.ShowTutorialPrompt(
+                    "TUTORIAL 3/3 · TURBO & FINISH",
+                    "STRAIGHTEN OUT AT 100% FOR TURBO! CLEAR ALL 3 CHECKPOINTS & FINISH"
+                );
+                break;
         }
     }
 
@@ -763,11 +894,22 @@ public class RaceManager : MonoBehaviour
             vsPbAhead = false;
         }
 
-        string nextMedalGapText = hasActiveChallenge && challengeTargetTime > 0.01f
+        if (isTutorialActive)
+        {
+            PlayerPrefs.SetInt(TutorialDoneKey, 1);
+            PlayerPrefs.Save();
+            if (gameUI != null)
+                gameUI.HideTutorialPrompt();
+        }
+
+        string nextMedalGapText = isTutorialActive
+            ? "DRIFT SCHOOL COMPLETE · YOU'RE READY TO RACE!"
+            : hasActiveChallenge && challengeTargetTime > 0.01f
             ? (elapsedTime <= challengeTargetTime ? "CHALLENGE BEATEN! SHARE YOUR REMATCH!" : $"BEAT {FormatTime(challengeTargetTime)} TO WIN CHALLENGE")
             : BuildNextMedalGapText(earnedBronze, earnedSilver, earnedGold);
         string trackLabel = GetFormattedTrackLabel();
-        bool celebrateTitle = (hasActiveChallenge && challengeTargetTime > 0.01f) ? (elapsedTime <= challengeTargetTime) : isNewBest;
+        bool celebrateTitle = isTutorialActive
+            || ((hasActiveChallenge && challengeTargetTime > 0.01f) ? (elapsedTime <= challengeTargetTime) : isNewBest);
 
         if (hud != null)
         {
@@ -899,7 +1041,12 @@ public class RaceManager : MonoBehaviour
 
         if (trackGenerator != null)
         {
-            if (trackGenerator.IsCustomTrack)
+            if (isTutorialActive)
+            {
+                isTutorialActive = false;
+                trackGenerator.GenerateNewLevel(0);
+            }
+            else if (trackGenerator.IsCustomTrack)
             {
                 int nextSeed = UnityEngine.Random.Range(100000, 999999);
                 int cps = trackGenerator.CustomCheckpointOverride > 0 ? trackGenerator.CustomCheckpointOverride : 5;
@@ -938,7 +1085,12 @@ public class RaceManager : MonoBehaviour
             gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(elapsedTime));
     }
 
-    string GetTopLeftStatusString() => $"{currentLap}/{totalLaps}  |  CP {passedCheckpoints.Count}/{totalCheckpoints}";
+    string GetTopLeftStatusString()
+    {
+        if (isTutorialActive)
+            return $"TUTORIAL  |  CP {passedCheckpoints.Count}/{totalCheckpoints}";
+        return $"{currentLap}/{totalLaps}  |  CP {passedCheckpoints.Count}/{totalCheckpoints}";
+    }
 
     float GetTargetLapTime()
     {
@@ -959,6 +1111,8 @@ public class RaceManager : MonoBehaviour
     string GetFormattedTrackLabel()
     {
         if (trackGenerator == null) return "LEVEL 1: TRACK";
+        if (trackGenerator.IsTutorialTrack)
+            return "TUTORIAL: DRIFT SCHOOL";
         string lapSuffix = totalLaps > 1 ? $" · {totalLaps} LAPS" : string.Empty;
         if (trackGenerator.IsCustomTrack)
             return $"CUSTOM: {trackGenerator.CurrentTrackName}{lapSuffix}";

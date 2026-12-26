@@ -98,13 +98,20 @@ public class ArcadeJuiceController : MonoBehaviour
 
         if (isDrifting)
         {
-            driftCharge += Time.deltaTime;
+            driftCharge = Mathf.Min(driftChargeTimeForBoost * 1.05f, driftCharge + Time.deltaTime);
         }
         else
         {
             if (driftCharge >= driftChargeTimeForBoost)
+            {
                 TriggerMiniTurbo();
-            driftCharge = 0f;
+                driftCharge = 0f;
+            }
+            else if (driftCharge > 0f)
+            {
+                // Smooth decay instead of an abrupt 1-frame snap when exiting an incomplete drift
+                driftCharge = Mathf.MoveTowards(driftCharge, 0f, Time.deltaTime * 2.2f);
+            }
         }
 
         // 2. Active mini-turbo timer & trail color

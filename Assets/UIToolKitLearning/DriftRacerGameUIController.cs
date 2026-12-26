@@ -19,7 +19,15 @@ public class DriftRacerGameUIController : MonoBehaviour
     public Texture2D medalGoldTexture;
     public Texture2D medalSilverTexture;
     public Texture2D medalBronzeTexture;
+    public Texture2D studioSplashLogo;
     public Font titleFont;
+    public Font displayItalicFont;
+
+    [Header("Studio Splash Screen")]
+    public bool playStudioSplash = true;
+    public float splashFadeIn = 0.40f;
+    public float splashHold = 1.30f;
+    public float splashFadeOut = 0.45f;
 
     [Header("Play Transition")]
     public bool playLaunchAnimation = true;
@@ -80,20 +88,27 @@ public class DriftRacerGameUIController : MonoBehaviour
     private VisualElement speedDock;
     private VisualElement speedBarPanel;
     private VisualElement speedBarsContainer;
+    private VisualElement driftMeterBox;
+    private VisualElement driftMeterFill;
     private readonly List<VisualElement> speedSegments = new List<VisualElement>();
     private VisualElement pauseBackdrop;
     private VisualElement pauseCard;
     private VisualElement finishBackdrop;
     private VisualElement finishCard;
     private VisualElement shareLinkRow;
+    private VisualElement tutorialBanner;
+    private VisualElement splashOverlay;
     private VisualElement blackWipe;
     private VisualElement soundIconEl;
     private VisualElement exitIconEl;
 
     private Image driftCar;
     private Image finishMedalImage;
+    private Image splashLogoImage;
 
     private Label titleLabel;
+    private Label tutorialStepLabel;
+    private Label tutorialHintLabel;
     private Label homeChallengeLabel;
     private Label competeTrackNameLabel;
     private Label competeTrackMetaLabel;
@@ -127,6 +142,8 @@ public class DriftRacerGameUIController : MonoBehaviour
 
     private Button playButton;
     private Button competeButton;
+    private Button homeTutorialButton;
+    private Button tutorialSkipButton;
     private Button soundButton;
     private Button exitButton;
     private Button lapOpt1Btn;
@@ -158,6 +175,9 @@ public class DriftRacerGameUIController : MonoBehaviour
     private int currentCompeteSeed;
     private string latestShareUrl = string.Empty;
     private Coroutine transitionRoutine;
+    private Coroutine splashRoutine;
+    private bool skipSplashRequested;
+    private static bool hasShownSplashThisSession;
     private readonly List<SmokePuff> activeSmoke = new List<SmokePuff>();
 
     public bool IsHoldingRestartButton => isHoldingRestartButton;
@@ -178,6 +198,12 @@ public class DriftRacerGameUIController : MonoBehaviour
         isMuted = AudioListener.volume <= 0.001f;
         RefreshSoundUI();
         ShowHome();
+
+        if (playStudioSplash && !hasShownSplashThisSession && studioSplashLogo != null && splashOverlay != null)
+        {
+            hasShownSplashThisSession = true;
+            splashRoutine = StartCoroutine(PlayStudioSplashRoutine());
+        }
     }
 
     void OnDisable()
@@ -190,9 +216,21 @@ public class DriftRacerGameUIController : MonoBehaviour
             transitionRoutine = null;
         }
 
+        if (splashRoutine != null)
+        {
+            StopCoroutine(splashRoutine);
+            splashRoutine = null;
+        }
+
         ClearFX();
         ResetWipe();
         isTransitioning = false;
+    }
+
+    void Update()
+    {
+        if (splashRoutine != null && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape)))
+            skipSplashRequested = true;
     }
 
     void EnsurePanelSettings()
@@ -237,21 +275,28 @@ public class DriftRacerGameUIController : MonoBehaviour
         speedDock = root.Q<VisualElement>("speed-dock");
         speedBarPanel = root.Q<VisualElement>("speed-bar-panel");
         speedBarsContainer = root.Q<VisualElement>("speed-bars");
+        driftMeterBox = root.Q<VisualElement>("drift-meter-box");
+        driftMeterFill = root.Q<VisualElement>("drift-meter-fill");
         pauseBackdrop = root.Q<VisualElement>("pause-backdrop");
         pauseCard = root.Q<VisualElement>("pause-card");
         finishBackdrop = root.Q<VisualElement>("finish-backdrop");
         finishCard = root.Q<VisualElement>("finish-card");
         shareLinkRow = root.Q<VisualElement>("share-link-row");
+        tutorialBanner = root.Q<VisualElement>("tutorial-banner");
+        splashOverlay = root.Q<VisualElement>("splash-overlay");
         blackWipe = root.Q<VisualElement>("black-wipe");
 
         BuildSpeedometerArcSegments();
 
         driftCar = root.Q<Image>("drift-car");
         finishMedalImage = root.Q<Image>("finish-medal-image");
+        splashLogoImage = root.Q<Image>("splash-logo-image");
         soundIconEl = root.Q<VisualElement>("sound-icon");
         exitIconEl = root.Q<VisualElement>("exit-icon");
 
         titleLabel = root.Q<Label>("title-label");
+        tutorialStepLabel = root.Q<Label>("tutorial-step-label");
+        tutorialHintLabel = root.Q<Label>("tutorial-hint-label");
         homeChallengeLabel = root.Q<Label>("home-challenge-label");
         competeTrackNameLabel = root.Q<Label>("compete-track-name");
         competeTrackMetaLabel = root.Q<Label>("compete-track-meta");
@@ -285,6 +330,8 @@ public class DriftRacerGameUIController : MonoBehaviour
 
         playButton = root.Q<Button>("play-btn");
         competeButton = root.Q<Button>("compete-btn");
+        homeTutorialButton = root.Q<Button>("home-tutorial-btn");
+        tutorialSkipButton = root.Q<Button>("tutorial-skip-btn");
         soundButton = root.Q<Button>("sound-btn");
         exitButton = root.Q<Button>("exit-btn");
         lapOpt1Btn = root.Q<Button>("lap-opt-1");
@@ -355,13 +402,25 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (finishMedalImage != null)
             finishMedalImage.scaleMode = ScaleMode.ScaleToFit;
 
+        if (splashLogoImage != null && studioSplashLogo != null)
+        {
+            splashLogoImage.image = studioSplashLogo;
+            splashLogoImage.scaleMode = ScaleMode.ScaleToFit;
+        }
+
         if (titleFont != null)
         {
             var fontDef = FontDefinition.FromFont(titleFont);
             root.style.unityFontDefinition = fontDef;
             root.style.unityFont = titleFont;
-            if (titleLabel != null)
-                titleLabel.style.unityFontDefinition = fontDef;
+        }
+
+        if (displayItalicFont != null)
+        {
+            var italicDef = FontDefinition.FromFont(displayItalicFont);
+            if (titleLabel != null) titleLabel.style.unityFontDefinition = italicDef;
+            if (finishTitleLabel != null) finishTitleLabel.style.unityFontDefinition = italicDef;
+            if (countdownLabel != null) countdownLabel.style.unityFontDefinition = italicDef;
         }
     }
 
@@ -370,6 +429,9 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (eventsBound) return;
         if (playButton != null) playButton.clicked += OnPlayClicked;
         if (competeButton != null) competeButton.clicked += OnCompeteClicked;
+        if (homeTutorialButton != null) homeTutorialButton.clicked += OnHomeTutorialClicked;
+        if (tutorialSkipButton != null) tutorialSkipButton.clicked += OnTutorialSkipClicked;
+        if (splashOverlay != null) splashOverlay.RegisterCallback<PointerDownEvent>(OnSplashPointerDown);
         if (soundButton != null) soundButton.clicked += OnSoundClicked;
         if (exitButton != null) exitButton.clicked += OnExitClicked;
         if (lapOpt1Btn != null) lapOpt1Btn.clicked += OnLapOpt1;
@@ -405,6 +467,9 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (!eventsBound) return;
         if (playButton != null) playButton.clicked -= OnPlayClicked;
         if (competeButton != null) competeButton.clicked -= OnCompeteClicked;
+        if (homeTutorialButton != null) homeTutorialButton.clicked -= OnHomeTutorialClicked;
+        if (tutorialSkipButton != null) tutorialSkipButton.clicked -= OnTutorialSkipClicked;
+        if (splashOverlay != null) splashOverlay.UnregisterCallback<PointerDownEvent>(OnSplashPointerDown);
         if (soundButton != null) soundButton.clicked -= OnSoundClicked;
         if (exitButton != null) exitButton.clicked -= OnExitClicked;
         if (lapOpt1Btn != null) lapOpt1Btn.clicked -= OnLapOpt1;
@@ -464,6 +529,7 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (lampsRoot != null) lampsRoot.style.display = DisplayStyle.None;
         HideCountdown();
         HideSplitToast();
+        HideTutorialPrompt();
         SetStuckPrompt(false, 0f);
         SetDeltasVisible(false);
         SetSpeedBarVisible(false);
@@ -667,11 +733,25 @@ public class DriftRacerGameUIController : MonoBehaviour
             speedValueLabel.EnableInClassList("speed-value-turbo", isBoosting);
         }
 
+        float clampedBoost = Mathf.Clamp01(boostNormalized);
+        bool isReady = !isBoosting && clampedBoost >= 0.99f;
+        bool isCharging = !isBoosting && !isReady && (isSliding || clampedBoost > 0.02f);
+
         if (driftBadgeLabel != null)
+            driftBadgeLabel.text = isBoosting ? "TURBO!" : (isReady ? "READY!" : "DRIFT");
+
+        if (driftMeterBox != null)
         {
-            driftBadgeLabel.text = isBoosting ? "TURBO" : "DRIFT";
-            driftBadgeLabel.EnableInClassList("drift-badge-turbo", isBoosting);
-            driftBadgeLabel.EnableInClassList("drift-badge-sliding", !isBoosting && (isSliding || boostNormalized > 0.25f));
+            driftMeterBox.EnableInClassList("drift-meter-box--turbo", isBoosting);
+            driftMeterBox.EnableInClassList("drift-meter-box--ready", isReady);
+            driftMeterBox.EnableInClassList("drift-meter-box--charging", isCharging);
+        }
+
+        if (driftMeterFill != null)
+        {
+            driftMeterFill.style.width = Length.Percent(clampedBoost * 100f);
+            driftMeterFill.EnableInClassList("drift-meter-fill--turbo", isBoosting);
+            driftMeterFill.EnableInClassList("drift-meter-fill--ready", isReady);
         }
 
         int total = speedSegments.Count;
@@ -733,6 +813,18 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (splitToast != null) splitToast.style.display = DisplayStyle.None;
     }
 
+    public void ShowTutorialPrompt(string stepTitle, string hintText)
+    {
+        if (tutorialBanner != null) tutorialBanner.style.display = DisplayStyle.Flex;
+        if (tutorialStepLabel != null) tutorialStepLabel.text = stepTitle;
+        if (tutorialHintLabel != null) tutorialHintLabel.text = hintText;
+    }
+
+    public void HideTutorialPrompt()
+    {
+        if (tutorialBanner != null) tutorialBanner.style.display = DisplayStyle.None;
+    }
+
     public void SetStuckPrompt(bool visible, float holdProgress)
     {
         if (stuckPrompt != null)
@@ -776,11 +868,12 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (copyLinkButton != null) copyLinkButton.EnableInClassList("copy-link-btn--copied", false);
         if (copyLinkLabel != null) copyLinkLabel.text = "COPY";
 
+        bool isTutorialFinish = raceManager != null && raceManager.IsTutorialActive;
         bool isChallengeWin = raceManager != null && raceManager.HasActiveChallenge && isNewBest;
         if (finishTitleLabel != null)
         {
-            finishTitleLabel.text = isChallengeWin ? "CHALLENGE WON!" : (isNewBest ? "NEW BEST" : "FINISHED");
-            finishTitleLabel.EnableInClassList("finish-title-best", isNewBest);
+            finishTitleLabel.text = isTutorialFinish ? "TUTORIAL DONE!" : (isChallengeWin ? "CHALLENGE WON!" : (isNewBest ? "NEW BEST" : "FINISHED"));
+            finishTitleLabel.EnableInClassList("finish-title-best", isNewBest || isTutorialFinish);
         }
 
         if (finishSubtitleLabel != null)
@@ -821,7 +914,7 @@ public class DriftRacerGameUIController : MonoBehaviour
         }
 
         if (retryLabel != null) retryLabel.text = "RETRY";
-        if (nextLabel != null) nextLabel.text = isCustomTrack ? "NEW TRACK" : "NEXT";
+        if (nextLabel != null) nextLabel.text = isTutorialFinish ? "START LV 1" : (isCustomTrack ? "NEW TRACK" : "NEXT");
         if (shareButton != null)
             shareButton.style.display = isCustomTrack ? DisplayStyle.Flex : DisplayStyle.None;
 
@@ -964,6 +1057,83 @@ public class DriftRacerGameUIController : MonoBehaviour
 
         isTransitioning = false;
         transitionRoutine = null;
+    }
+
+    void OnSplashPointerDown(PointerDownEvent evt) => skipSplashRequested = true;
+
+    IEnumerator PlayStudioSplashRoutine()
+    {
+        skipSplashRequested = false;
+        splashOverlay.style.display = DisplayStyle.Flex;
+        splashOverlay.style.opacity = 1f;
+        if (splashLogoImage != null)
+        {
+            splashLogoImage.style.opacity = 0f;
+            splashLogoImage.style.scale = new Scale(new Vector2(0.92f, 0.92f));
+        }
+
+        float t = 0f;
+        while (t < splashFadeIn && !skipSplashRequested)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / Mathf.Max(0.05f, splashFadeIn));
+            float eased = Mathf.SmoothStep(0f, 1f, u);
+            if (splashLogoImage != null)
+            {
+                splashLogoImage.style.opacity = eased;
+                float sc = Mathf.Lerp(0.92f, 1.00f, eased);
+                splashLogoImage.style.scale = new Scale(new Vector2(sc, sc));
+            }
+            yield return null;
+        }
+
+        t = 0f;
+        while (t < splashHold && !skipSplashRequested)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / Mathf.Max(0.05f, splashHold));
+            if (splashLogoImage != null)
+            {
+                splashLogoImage.style.opacity = 1f;
+                float sc = Mathf.Lerp(1.00f, 1.04f, u);
+                splashLogoImage.style.scale = new Scale(new Vector2(sc, sc));
+            }
+            yield return null;
+        }
+
+        t = 0f;
+        float outDur = skipSplashRequested ? 0.16f : splashFadeOut;
+        while (t < outDur)
+        {
+            t += Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(t / Mathf.Max(0.05f, outDur));
+            splashOverlay.style.opacity = 1f - Mathf.SmoothStep(0f, 1f, u);
+            yield return null;
+        }
+
+        splashOverlay.style.display = DisplayStyle.None;
+        splashOverlay.style.opacity = 1f;
+        splashRoutine = null;
+    }
+
+    void OnHomeTutorialClicked()
+    {
+        if (isTransitioning) return;
+        if (raceManager != null && raceManager.raceAudio != null)
+            raceManager.raceAudio.PlayUiClick();
+
+        ShowRaceHUD();
+        if (raceManager != null)
+        {
+            raceManager.enabled = true;
+            raceManager.StartTutorial();
+        }
+    }
+
+    void OnTutorialSkipClicked()
+    {
+        if (raceManager != null)
+            raceManager.SkipTutorial();
     }
 
     void OnCompeteClicked()
@@ -1206,6 +1376,7 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         if (playButton != null) playButton.SetEnabled(enabled);
         if (competeButton != null) competeButton.SetEnabled(enabled);
+        if (homeTutorialButton != null) homeTutorialButton.SetEnabled(enabled);
         if (soundButton != null) soundButton.SetEnabled(enabled);
         if (exitButton != null) exitButton.SetEnabled(enabled);
     }

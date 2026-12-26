@@ -36,6 +36,7 @@ public class TrackGenerator : MonoBehaviour
 
     public string CurrentTrackName { get; private set; }
     public bool IsCustomTrack { get; private set; }
+    public bool IsTutorialTrack { get; private set; }
     public int CurrentTrackSeed { get; private set; }
     public int CustomCheckpointOverride { get; private set; } = -1;
     public int TargetLaps { get; private set; } = 1;
@@ -102,6 +103,26 @@ public class TrackGenerator : MonoBehaviour
         })
     };
 
+    private readonly Vector2[] tutorialControlPoints = new Vector2[]
+    {
+        // Long bottom straight
+        new Vector2(-10f, -5.2f),
+        new Vector2(  0f, -5.2f),
+        new Vector2( 10f, -5.2f),
+        // Wide 180-degree right hairpin (ideal for holding a full drift-boost charge)
+        new Vector2( 15.2f, -3.2f),
+        new Vector2( 16.4f,  0.0f),
+        new Vector2( 15.2f,  3.2f),
+        // Long top return straight (burst out with Mini-Turbo!)
+        new Vector2( 10f,  5.2f),
+        new Vector2(  0f,  5.2f),
+        new Vector2(-10f,  5.2f),
+        // Wide 180-degree left hairpin back to the start straight
+        new Vector2(-15.2f,  3.2f),
+        new Vector2(-16.4f,  0.0f),
+        new Vector2(-15.2f, -3.2f)
+    };
+
     private readonly string[] endlessPrefixes = { "Apex", "Drift", "Coastal", "Canyon", "Night", "Horizon" };
 
     private Vector2[] currentControlPoints;
@@ -149,6 +170,7 @@ public class TrackGenerator : MonoBehaviour
     {
         currentLevel = Mathf.Max(0, levelIndex);
         IsCustomTrack = false;
+        IsTutorialTrack = false;
         CurrentTrackSeed = 0;
         CustomCheckpointOverride = -1;
         TargetLaps = GetLapsForLevel(currentLevel);
@@ -176,6 +198,7 @@ public class TrackGenerator : MonoBehaviour
     public int GenerateCustomTrack(int seed, int laps, int checkpoints)
     {
         IsCustomTrack = true;
+        IsTutorialTrack = false;
         CurrentTrackSeed = seed;
         TargetLaps = Mathf.Clamp(laps, 1, 5);
         CustomCheckpointOverride = Mathf.Clamp(checkpoints, 1, 20);
@@ -189,8 +212,29 @@ public class TrackGenerator : MonoBehaviour
         return BuildSmoothTrack(currentControlPoints);
     }
 
+    /// <summary>Builds a wide, forgiving sweeping circuit designed for new players learning to drift & boost.</summary>
+    public int GenerateTutorialTrack()
+    {
+        IsCustomTrack = false;
+        IsTutorialTrack = true;
+        CurrentTrackSeed = 0;
+        TargetLaps = 1;
+        CustomCheckpointOverride = 3;
+        CurrentTrackName = "Drift School";
+        currentControlPoints = tutorialControlPoints;
+
+        float savedWidth = trackWidth;
+        trackWidth = Mathf.Max(savedWidth, 7.4f);
+        int cps = BuildSmoothTrack(currentControlPoints);
+        trackWidth = savedWidth;
+        return cps;
+    }
+
     public int RebuildCurrentLevel()
     {
+        if (IsTutorialTrack)
+            return GenerateTutorialTrack();
+
         if (IsCustomTrack)
             return GenerateCustomTrack(CurrentTrackSeed, TargetLaps, CustomCheckpointOverride > 0 ? CustomCheckpointOverride : 5);
 
@@ -255,9 +299,9 @@ public class TrackGenerator : MonoBehaviour
             Destroy(trackContainer.gameObject);
         }
         ActiveCrowd = null;
-        if (!IsCustomTrack)
+        if (!IsCustomTrack && !IsTutorialTrack)
             TargetLaps = GetLapsForLevel(currentLevel);
-        trackContainer = new GameObject($"Track_{(IsCustomTrack ? CurrentTrackSeed : currentLevel + 1)}_{CurrentTrackName}").transform;
+        trackContainer = new GameObject($"Track_{(IsTutorialTrack ? "Tutorial" : IsCustomTrack ? CurrentTrackSeed.ToString() : (currentLevel + 1).ToString())}_{CurrentTrackName}").transform;
 
         List<Vector3> centerPoints = new List<Vector3>();
         int n = controlPoints.Length;

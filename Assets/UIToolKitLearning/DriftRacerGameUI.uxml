@@ -36,6 +36,11 @@
                 <ui:VisualElement name="exit-icon" class="btn-icon" picking-mode="Ignore" />
                 <ui:Label name="exit-label" text="EXIT" class="btn-secondary-label" picking-mode="Ignore" />
             </ui:Button>
+
+            <!-- Subtle top-right Tutorial replay button -->
+            <ui:Button name="home-tutorial-btn" class="home-tutorial-btn">
+                <ui:Label text="? TUTORIAL" class="home-tutorial-label" picking-mode="Ignore" />
+            </ui:Button>
         </ui:VisualElement>
 
         <!-- 01B // COMPETE TRACK GENERATOR & LIVE PREVIEW -->
@@ -142,6 +147,19 @@
                 <ui:Label name="split-delta-label" text="-0.120s" class="split-delta" picking-mode="Ignore" />
             </ui:VisualElement>
 
+            <!-- Guided Tutorial Prompt Banner (Tutorial Level only) -->
+            <ui:VisualElement name="tutorial-banner" class="tutorial-banner" picking-mode="Ignore">
+                <ui:VisualElement class="tutorial-card">
+                    <ui:VisualElement class="tutorial-text-col" picking-mode="Ignore">
+                        <ui:Label name="tutorial-step-label" text="TUTORIAL 1/3 · STEERING" class="tutorial-step-label" picking-mode="Ignore" />
+                        <ui:Label name="tutorial-hint-label" text="HOLD A / D TO STEER" class="tutorial-hint-label" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Button name="tutorial-skip-btn" class="tutorial-skip-btn">
+                        <ui:Label text="SKIP" class="tutorial-skip-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
             <!-- Stuck / Blocked Recovery Prompt (after 5s at 0 speed) -->
             <ui:VisualElement name="stuck-prompt" class="stuck-prompt" picking-mode="Ignore">
                 <ui:Button name="stuck-restart-btn" class="stuck-btn">
@@ -164,8 +182,13 @@
                         <ui:Label text="KPH" class="speed-unit" picking-mode="Ignore" />
                     </ui:VisualElement>
 
-                    <!-- DRIFT / TURBO Badge flanking the trapezoid -->
-                    <ui:Label name="drift-badge-label" text="DRIFT" class="drift-badge" picking-mode="Ignore" />
+                    <!-- DRIFT / TURBO Charge Loading Bar flanking the trapezoid -->
+                    <ui:VisualElement name="drift-meter-box" class="drift-meter-box" picking-mode="Ignore">
+                        <ui:Label name="drift-badge-label" text="DRIFT" class="drift-meter-label" picking-mode="Ignore" />
+                        <ui:VisualElement class="drift-meter-track" picking-mode="Ignore">
+                            <ui:VisualElement name="drift-meter-fill" class="drift-meter-fill" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
 
@@ -238,5 +261,11 @@
 
         <!-- Left-to-right black wipe transition -->
         <ui:VisualElement name="black-wipe" class="black-wipe" picking-mode="Ignore" />
+
+        <!-- KXR STUDIO Intro Splash Overlay (plays once on launch, tap/Space to skip) -->
+        <ui:VisualElement name="splash-overlay" class="splash-overlay">
+            <ui:Image name="splash-logo-image" class="splash-logo-image" picking-mode="Ignore" />
+            <ui:Label text="CLICK OR PRESS SPACE TO SKIP" class="splash-skip-hint" picking-mode="Ignore" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
