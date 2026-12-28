@@ -1,0 +1,867 @@
+/* DriftRacer Portal Edition — Commercial Overlay UI (Unity 6 UI Toolkit-safe USS) */
+
+:root {
+    width: 100%;
+    height: 100%;
+    flex-grow: 1;
+    -unity-font-definition: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
+    -unity-font: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
+}
+
+Label,
+Button,
+TextField {
+    -unity-font-definition: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
+    -unity-font: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
+}
+
+.portal-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    flex-grow: 1;
+}
+
+/* Top Home Bar (Coins + Garage + Daily + Survey) */
+.portal-home-bar {
+    position: absolute;
+    left: 34px;
+    top: 22px;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.coin-pill {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(17, 19, 24, 0.94);
+    border-width: 2px;
+    border-color: #F5C400;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    padding: 7px 14px;
+    margin-right: 10px;
+}
+
+.coin-pill--compact {
+    padding: 6px 12px;
+}
+
+.coin-dot {
+    width: 14px;
+    height: 14px;
+    background-color: #F5C400;
+    border-top-left-radius: 7px;
+    border-top-right-radius: 7px;
+    border-bottom-left-radius: 7px;
+    border-bottom-right-radius: 7px;
+    margin-right: 8px;
+}
+
+.coin-value {
+    color: #F5C400;
+    font-size: 20px;
+    -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
+}
+
+.coin-unit {
+    color: #94A3B8;
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    margin-left: 6px;
+    padding: 0;
+}
+
+.portal-bar-btn {
+    padding: 8px 16px;
+    background-color: rgba(17, 19, 24, 0.92);
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.24);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    margin: 0;
+    margin-right: 10px;
+}
+
+.portal-bar-btn:hover {
+    background-color: #1E2430;
+    border-color: #F5C400;
+    scale: 1.04 1.04;
+}
+
+.portal-bar-btn--gold {
+    border-color: #F5C400;
+}
+
+.portal-bar-btn--cyan {
+    border-color: #00E5FF;
+}
+
+.portal-bar-btn--pulse {
+    background-color: #F5C400;
+    border-color: #FFE047;
+}
+
+.portal-bar-btn-label {
+    color: #F8FAFC;
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-bar-btn--gold .portal-bar-btn-label {
+    color: #F5C400;
+}
+
+.portal-bar-btn--cyan .portal-bar-btn-label {
+    color: #00E5FF;
+}
+
+.portal-bar-btn--pulse .portal-bar-btn-label {
+    color: #111318;
+}
+
+/* Post-Race Coin Payout & 2X Ad Reward Dock */
+.finish-reward-dock {
+    position: absolute;
+    bottom: 24px;
+    left: 0;
+    right: 0;
+    align-items: center;
+    justify-content: center;
+    display: none;
+}
+
+.reward-dock-card {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(11, 17, 30, 0.96);
+    border-width: 2px;
+    border-color: #F5C400;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    padding: 12px 18px;
+}
+
+.reward-dock-info {
+    flex-direction: column;
+    margin-right: 18px;
+}
+
+.reward-earned-title {
+    color: #F5C400;
+    font-size: 22px;
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+    margin: 0;
+    padding: 0;
+}
+
+.reward-earned-sub {
+    color: #CBD5E1;
+    font-size: 13px;
+    letter-spacing: 1px;
+    margin-top: 2px;
+    padding: 0;
+}
+
+.reward-ad-btn {
+    padding: 10px 18px;
+    background-color: #00E5FF;
+    border-width: 0;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    margin: 0;
+    margin-right: 10px;
+}
+
+.reward-ad-btn:hover {
+    background-color: #38BDF8;
+    scale: 1.03 1.03;
+}
+
+.reward-ad-btn--done {
+    background-color: #22C55E;
+}
+
+.reward-ad-btn-label {
+    color: #0B111E;
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+    margin: 0;
+    padding: 0;
+}
+
+.reward-survey-btn {
+    padding: 10px 14px;
+    background-color: #1B2230;
+    border-width: 1.5px;
+    border-color: #F5C400;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    margin: 0;
+}
+
+.reward-survey-label {
+    color: #F5C400;
+    font-size: 14px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    margin: 0;
+    padding: 0;
+}
+
+/* Modal Backdrops & Cards */
+.portal-backdrop {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(5, 8, 15, 0.84);
+    align-items: center;
+    justify-content: center;
+    display: none;
+}
+
+.portal-modal {
+    background-color: #111622;
+    border-width: 2.5px;
+    border-color: #F5C400;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+    padding: 26px 28px;
+    flex-direction: column;
+}
+
+.shop-modal {
+    width: 960px;
+    max-width: 94%;
+    height: 760px;
+    max-height: 90%;
+}
+
+.daily-modal {
+    width: 780px;
+    max-width: 92%;
+}
+
+.survey-modal {
+    width: 720px;
+    max-width: 92%;
+}
+
+.modal-header-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.modal-header-right {
+    flex-direction: row;
+    align-items: center;
+}
+
+.portal-modal-title {
+    color: #F5C400;
+    font-size: 38px;
+    -unity-font-definition: url("project://database/Assets/Fonts/ChakraPetch-BoldItalic.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50002&type=3#ChakraPetch-BoldItalic");
+    -unity-font: url("project://database/Assets/Fonts/ChakraPetch-BoldItalic.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50002&type=3#ChakraPetch-BoldItalic");
+    -unity-font-style: bold-and-italic;
+    letter-spacing: 2px;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-modal-sub {
+    color: #94A3B8;
+    font-size: 13px;
+    letter-spacing: 1.5px;
+    margin-top: 2px;
+    padding: 0;
+}
+
+.free-ad-btn {
+    padding: 8px 14px;
+    background-color: #132234;
+    border-width: 1.5px;
+    border-color: #00E5FF;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    margin-right: 10px;
+}
+
+.free-ad-btn:hover {
+    background-color: rgba(0, 229, 255, 0.22);
+}
+
+.free-ad-label {
+    color: #00E5FF;
+    font-size: 14px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    margin: 0;
+    padding: 0;
+}
+
+.close-x-btn {
+    width: 42px;
+    height: 42px;
+    background-color: #1E2430;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.20);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    color: #F8FAFC;
+    font-size: 20px;
+    -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
+}
+
+.close-x-btn:hover {
+    border-color: #EF4444;
+    color: #EF4444;
+}
+
+/* Shop Tabs & Item Cards */
+.shop-tabs {
+    flex-direction: row;
+    margin-bottom: 14px;
+}
+
+.shop-tab {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 46px;
+    background-color: #19202D;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+}
+
+.shop-tab--spaced {
+    margin-right: 12px;
+}
+
+.shop-tab--active {
+    background-color: #F5C400;
+    border-color: #F5C400;
+}
+
+.shop-tab-label {
+    color: #CBD5E1;
+    font-size: 18px;
+    -unity-font-style: bold;
+    letter-spacing: 1.8px;
+    margin: 0;
+    padding: 0;
+}
+
+.shop-tab--active .shop-tab-label {
+    color: #111318;
+}
+
+.shop-scroll {
+    flex-grow: 1;
+}
+
+.shop-items-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+}
+
+.shop-card {
+    width: 48.5%;
+    background-color: #171D2B;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+    flex-direction: column;
+}
+
+.shop-card--equipped {
+    border-color: #22C55E;
+    background-color: rgba(34, 197, 94, 0.08);
+}
+
+.shop-card-top {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.shop-preview-box {
+    width: 74px;
+    height: 74px;
+    background-color: #0E1420;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    align-items: center;
+    justify-content: center;
+    margin-right: 14px;
+    overflow: hidden;
+}
+
+.shop-car-preview {
+    width: 62px;
+    height: 62px;
+}
+
+.theme-swatch-row {
+    width: 100%;
+    height: 100%;
+    flex-direction: row;
+}
+
+.theme-swatch-half {
+    flex-grow: 1;
+    height: 100%;
+}
+
+.shop-item-title {
+    color: #FFFFFF;
+    font-size: 22px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    margin: 0;
+    padding: 0;
+}
+
+.shop-item-sub {
+    color: #00E5FF;
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    margin-top: 2px;
+    padding: 0;
+}
+
+.stat-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 5px;
+}
+
+.stat-name {
+    width: 56px;
+    color: #94A3B8;
+    font-size: 12px;
+    letter-spacing: 1px;
+    margin: 0;
+    padding: 0;
+}
+
+.stat-track {
+    flex-grow: 1;
+    height: 7px;
+    background-color: rgba(148, 163, 184, 0.20);
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    border-bottom-left-radius: 4px;
+    border-bottom-right-radius: 4px;
+    overflow: hidden;
+}
+
+.stat-fill {
+    height: 100%;
+    background-color: #F5C400;
+}
+
+.shop-action-btn {
+    height: 42px;
+    margin-top: 10px;
+    background-color: #F5C400;
+    border-width: 0;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    justify-content: center;
+    align-items: center;
+}
+
+.shop-action-btn--equip {
+    background-color: #1E293B;
+    border-width: 1.5px;
+    border-color: #00E5FF;
+}
+
+.shop-action-btn--equipped {
+    background-color: #22C55E;
+}
+
+.shop-action-btn--locked {
+    background-color: #273042;
+    opacity: 0.72;
+}
+
+.shop-action-label {
+    color: #111318;
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+    margin: 0;
+    padding: 0;
+}
+
+.shop-action-btn--equip .shop-action-label {
+    color: #00E5FF;
+}
+
+.shop-action-btn--locked .shop-action-label {
+    color: #94A3B8;
+}
+
+/* Daily Reward Cards */
+.daily-days-row {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: 18px;
+}
+
+.daily-day-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    background-color: #18202E;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.14);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    padding: 14px 8px;
+    margin-right: 10px;
+    align-items: center;
+}
+
+.daily-day-card--last {
+    margin-right: 0;
+}
+
+.daily-day-card--today {
+    border-color: #F5C400;
+    background-color: rgba(245, 196, 0, 0.16);
+}
+
+.daily-day-card--claimed {
+    border-color: #22C55E;
+    opacity: 0.7;
+}
+
+.daily-day-num {
+    color: #94A3B8;
+    font-size: 13px;
+    letter-spacing: 1.4px;
+    margin-bottom: 6px;
+}
+
+.daily-day-amount {
+    color: #F5C400;
+    font-size: 24px;
+    -unity-font-style: bold;
+}
+
+/* Survey Controls */
+.survey-q-label {
+    color: #E2E8F0;
+    font-size: 15px;
+    letter-spacing: 1.4px;
+    margin-bottom: 8px;
+    margin-top: 4px;
+}
+
+.star-row {
+    flex-direction: row;
+    margin-bottom: 14px;
+}
+
+.star-btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 46px;
+    background-color: #192130;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+}
+
+.star-btn--spaced {
+    margin-right: 8px;
+}
+
+.star-btn--active {
+    background-color: #F5C400;
+    border-color: #F5C400;
+}
+
+.star-label {
+    color: #E2E8F0;
+    font-size: 17px;
+    -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
+}
+
+.star-btn--active .star-label {
+    color: #111318;
+}
+
+.chip-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.survey-chip {
+    padding: 8px 14px;
+    background-color: #192130;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    margin-right: 8px;
+    margin-bottom: 8px;
+}
+
+.survey-chip--active {
+    background-color: rgba(0, 229, 255, 0.22);
+    border-color: #00E5FF;
+}
+
+.chip-label {
+    color: #CBD5E1;
+    font-size: 14px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    margin: 0;
+    padding: 0;
+}
+
+.survey-chip--active .chip-label {
+    color: #00E5FF;
+}
+
+.survey-comment-input {
+    height: 46px;
+    margin-bottom: 16px;
+    overflow: hidden;
+}
+
+.survey-comment-input .unity-text-field__input {
+    height: 100%;
+    background-color: #181F2C;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.20);
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    color: #F8FAFC;
+    font-size: 15px;
+    padding: 0 12px;
+}
+
+.survey-footer-row {
+    flex-direction: row;
+}
+
+.portal-primary-btn {
+    height: 52px;
+    background-color: #F5C400;
+    border-width: 0;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+}
+
+.portal-primary-btn:hover {
+    background-color: #FFE047;
+}
+
+.portal-primary-btn-label {
+    color: #111318;
+    font-size: 18px;
+    -unity-font-style: bold;
+    letter-spacing: 1.6px;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-secondary-btn {
+    flex-grow: 1;
+    height: 52px;
+    background-color: #1E2430;
+    border-width: 1.5px;
+    border-color: rgba(255, 255, 255, 0.22);
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+}
+
+.portal-btn--spaced {
+    margin-right: 12px;
+}
+
+.portal-secondary-btn-label {
+    color: #CBD5E1;
+    font-size: 17px;
+    -unity-font-style: bold;
+    letter-spacing: 1.5px;
+    margin: 0;
+    padding: 0;
+}
+
+.survey-submit-btn {
+    flex-grow: 2;
+}
+
+/* Simulated Ad Overlay */
+.ad-backdrop {
+    background-color: rgba(2, 4, 8, 0.94);
+}
+
+.ad-card {
+    width: 540px;
+    max-width: 90%;
+    padding: 36px 28px;
+    background-color: #111622;
+    border-width: 2.5px;
+    border-color: #00E5FF;
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+    align-items: center;
+}
+
+.ad-heading {
+    color: #00E5FF;
+    font-size: 32px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+}
+
+.ad-sub {
+    color: #F5C400;
+    font-size: 18px;
+    letter-spacing: 1.5px;
+    margin-bottom: 18px;
+}
+
+.ad-timer {
+    color: #FFFFFF;
+    font-size: 64px;
+    -unity-font-style: bold;
+    margin-bottom: 12px;
+}
+
+.ad-foot {
+    color: #94A3B8;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+}
+
+/* Toast Notification */
+.portal-toast {
+    position: absolute;
+    top: 86px;
+    left: 0;
+    right: 0;
+    align-items: center;
+    display: none;
+}
+
+.portal-toast-label {
+    background-color: #111622;
+    border-width: 2px;
+    border-color: #22C55E;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    padding: 10px 22px;
+    color: #22C55E;
+    font-size: 18px;
+    -unity-font-style: bold;
+    letter-spacing: 1.6px;
+}
+
+/* Portrait Mobile Adaptation */
+.portal-portrait .portal-home-bar {
+    left: 20px;
+    right: 20px;
+    top: 92px;
+    justify-content: center;
+}
+
+.portal-portrait .shop-card {
+    width: 100%;
+}
+
+.portal-portrait .reward-dock-card {
+    flex-direction: column;
+    width: 92%;
+}
+
+.portal-portrait .reward-dock-info {
+    margin-right: 0;
+    margin-bottom: 10px;
+    align-items: center;
+}

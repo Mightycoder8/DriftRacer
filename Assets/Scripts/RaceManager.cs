@@ -53,6 +53,24 @@ public class RaceManager : MonoBehaviour
     private int currentLap = 1;
     private int totalLaps = 1;
 
+    public struct RaceFinishSummary
+    {
+        public float finalTime;
+        public bool earnedBronze;
+        public bool earnedSilver;
+        public bool earnedGold;
+        public bool isNewBest;
+        public int driftScore;
+        public int topSpeedKph;
+        public bool isTutorial;
+        public bool isCompete;
+    }
+
+    public bool blockShortcuts;
+    public event System.Action RaceStarted;
+    public event System.Action ReturnedHome;
+    public event System.Action<RaceFinishSummary> RaceCompleted;
+
     public bool IsRaceActive => raceActive;
     public bool HasActiveChallenge => hasActiveChallenge;
     public bool IsTutorialActive => isTutorialActive;
@@ -217,6 +235,7 @@ public class RaceManager : MonoBehaviour
 
         StopCarImmediate();
         enabled = false;
+        ReturnedHome?.Invoke();
     }
 
     /// <summary>Called behind the black wipe when PLAY is clicked from Home.
@@ -537,6 +556,7 @@ public class RaceManager : MonoBehaviour
             trackGenerator.ActiveCrowd.TriggerCheer(0.85f);
 
         raceActive = true;
+        RaceStarted?.Invoke();
         if (ghostRunner != null && !isTutorialActive)
         {
             // Chase Gold Pace Ghost until the player records a PB faster than Gold, then chase Cyan PB Ghost!
@@ -562,6 +582,8 @@ public class RaceManager : MonoBehaviour
             raceAudio.EnsureMusicStarted();
 
         // Zero-friction instant restart anytime
+        if (blockShortcuts) return;
+
         if (Input.GetKeyDown(KeyCode.R))
         {
             RestartLevel();
@@ -954,6 +976,19 @@ public class RaceManager : MonoBehaviour
                 isCompeteRun
             );
         }
+
+        RaceCompleted?.Invoke(new RaceFinishSummary
+        {
+            finalTime = elapsedTime,
+            earnedBronze = earnedBronze,
+            earnedSilver = earnedSilver,
+            earnedGold = earnedGold,
+            isNewBest = isNewBest,
+            driftScore = Mathf.RoundToInt(driftScore),
+            topSpeedKph = Mathf.RoundToInt(topSpeedKph),
+            isTutorial = isTutorialActive,
+            isCompete = hasActiveChallenge || (trackGenerator != null && trackGenerator.IsCustomTrack)
+        });
     }
 
     string BuildNextMedalGapText(bool earnedBronze, bool earnedSilver, bool earnedGold)

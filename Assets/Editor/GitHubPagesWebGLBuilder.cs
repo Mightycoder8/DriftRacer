@@ -11,8 +11,10 @@ using UnityEngine;
 public static class GitHubPagesWebGLBuilder
 {
     private const string MainScenePath = "Assets/Scenes/DriftRacer.unity";
+    private const string PortalScenePath = "Assets/Scenes/DriftRacerPortal.unity";
     private const string IconAssetPath = "Assets/Sprites/DriftRacerIcon.png";
     private const string OutputFolder = "docs";
+    private const string PortalOutputFolder = "PortalWebGLBuild";
 
     [MenuItem("DriftRacer/Apply GitHub Pages WebGL Settings")]
     public static void ApplyGitHubPagesSettings()
@@ -81,6 +83,56 @@ public static class GitHubPagesWebGLBuilder
         else
         {
             Debug.LogError($"[DriftRacer] WebGL build failed: {report.summary.result}");
+        }
+    }
+
+    [MenuItem("DriftRacer/Build Portal Edition (PortalWebGLBuild/)")]
+    public static void BuildPortalEdition()
+    {
+        BuildSingleSceneWebGL(PortalScenePath, PortalOutputFolder);
+    }
+
+    [MenuItem("DriftRacer/Build Portal Edition to GitHub Pages (docs/)")]
+    public static void BuildPortalToDocs()
+    {
+        BuildSingleSceneWebGL(PortalScenePath, OutputFolder);
+    }
+
+    static void BuildSingleSceneWebGL(string scenePath, string outFolder)
+    {
+        if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+        {
+            EditorUtility.DisplayDialog(
+                "WebGL Module Missing",
+                "Please install WebGL Build Support for Unity 6000.0.59f2 in Unity Hub first.",
+                "OK"
+            );
+            return;
+        }
+
+        ApplyGitHubPagesSettings();
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+
+        if (!Directory.Exists(outFolder))
+            Directory.CreateDirectory(outFolder);
+
+        var options = new BuildPlayerOptions
+        {
+            scenes = new[] { scenePath },
+            locationPathName = outFolder,
+            target = BuildTarget.WebGL,
+            options = BuildOptions.None
+        };
+
+        BuildReport report = BuildPipeline.BuildPlayer(options);
+        if (report.summary.result == BuildResult.Succeeded)
+        {
+            EnsureNoJekyll(outFolder);
+            Debug.Log($"[DriftRacer] Portal WebGL build succeeded! Exported '{scenePath}' to '{outFolder}/' ({report.summary.totalSize / (1024f * 1024f):0.2} MB).");
+        }
+        else
+        {
+            Debug.LogError($"[DriftRacer] Portal WebGL build failed: {report.summary.result}");
         }
     }
 

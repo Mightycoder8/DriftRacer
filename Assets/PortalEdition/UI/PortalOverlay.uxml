@@ -1,0 +1,156 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <Style src="project://database/Assets/PortalEdition/UI/PortalOverlay.uss" />
+
+    <ui:VisualElement name="portal-root" class="portal-root" picking-mode="Ignore">
+        <!-- HOME TOP BAR: Coins + Garage + Daily + Feedback (hidden while racing) -->
+        <ui:VisualElement name="portal-home-bar" class="portal-home-bar" picking-mode="Ignore">
+            <ui:VisualElement class="coin-pill" picking-mode="Ignore">
+                <ui:VisualElement class="coin-dot" picking-mode="Ignore" />
+                <ui:Label name="home-coin-label" text="100" class="coin-value" picking-mode="Ignore" />
+                <ui:Label text="COINS" class="coin-unit" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <ui:Button name="open-garage-btn" class="portal-bar-btn portal-bar-btn--gold">
+                <ui:Label text="GARAGE &amp; THEMES" class="portal-bar-btn-label" picking-mode="Ignore" />
+            </ui:Button>
+
+            <ui:Button name="open-daily-btn" class="portal-bar-btn">
+                <ui:Label name="daily-btn-label" text="DAILY REWARD" class="portal-bar-btn-label" picking-mode="Ignore" />
+            </ui:Button>
+
+            <ui:Button name="open-survey-btn" class="portal-bar-btn portal-bar-btn--cyan">
+                <ui:Label name="survey-btn-label" text="SURVEY +200" class="portal-bar-btn-label" picking-mode="Ignore" />
+            </ui:Button>
+        </ui:VisualElement>
+
+        <!-- POST-RACE COIN PAYOUT & 2X AD REWARD DOCK (anchored below Finish modal) -->
+        <ui:VisualElement name="finish-reward-dock" class="finish-reward-dock" picking-mode="Ignore">
+            <ui:VisualElement class="reward-dock-card">
+                <ui:VisualElement class="reward-dock-info" picking-mode="Ignore">
+                    <ui:Label name="reward-earned-label" text="+150 COINS EARNED!" class="reward-earned-title" picking-mode="Ignore" />
+                    <ui:Label name="reward-breakdown-label" text="BASE +30 · GOLD +120" class="reward-earned-sub" picking-mode="Ignore" />
+                </ui:VisualElement>
+
+                <ui:Button name="double-coins-ad-btn" class="reward-ad-btn">
+                    <ui:Label name="double-coins-label" text="WATCH AD → 2X COINS" class="reward-ad-btn-label" picking-mode="Ignore" />
+                </ui:Button>
+
+                <ui:Button name="finish-survey-btn" class="reward-survey-btn">
+                    <ui:Label text="RATE +200" class="reward-survey-label" picking-mode="Ignore" />
+                </ui:Button>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- GARAGE & THEMES SHOP MODAL -->
+        <ui:VisualElement name="shop-backdrop" class="portal-backdrop">
+            <ui:VisualElement class="portal-modal shop-modal">
+                <ui:VisualElement class="modal-header-row">
+                    <ui:VisualElement picking-mode="Ignore">
+                        <ui:Label text="GARAGE &amp; SHOP" class="portal-modal-title" picking-mode="Ignore" />
+                        <ui:Label text="UNLOCK NEW DRIFT CARS &amp; CIRCUIT THEMES" class="portal-modal-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="modal-header-right">
+                        <ui:VisualElement class="coin-pill coin-pill--compact" picking-mode="Ignore">
+                            <ui:VisualElement class="coin-dot" picking-mode="Ignore" />
+                            <ui:Label name="shop-coin-label" text="100" class="coin-value" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Button name="shop-free-coins-btn" class="free-ad-btn">
+                            <ui:Label text="+150 FREE (AD)" class="free-ad-label" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Button name="shop-close-btn" text="X" class="close-x-btn" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <ui:VisualElement class="shop-tabs">
+                    <ui:Button name="tab-cars-btn" class="shop-tab shop-tab--active shop-tab--spaced">
+                        <ui:Label text="CARS (5)" class="shop-tab-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="tab-themes-btn" class="shop-tab">
+                        <ui:Label text="THEMES (4)" class="shop-tab-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+
+                <ui:ScrollView name="shop-list-scroll" class="shop-scroll">
+                    <ui:VisualElement name="shop-items-container" class="shop-items-grid" />
+                </ui:ScrollView>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- DAILY REWARD STREAK MODAL -->
+        <ui:VisualElement name="daily-backdrop" class="portal-backdrop">
+            <ui:VisualElement class="portal-modal daily-modal">
+                <ui:VisualElement class="modal-header-row">
+                    <ui:VisualElement picking-mode="Ignore">
+                        <ui:Label text="DAILY REWARDS" class="portal-modal-title" picking-mode="Ignore" />
+                        <ui:Label text="COME BACK EVERY DAY FOR BIGGER COIN STREAKS" class="portal-modal-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Button name="daily-close-btn" text="X" class="close-x-btn" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="daily-days-row" class="daily-days-row" />
+
+                <ui:Button name="daily-claim-btn" class="portal-primary-btn">
+                    <ui:Label name="daily-claim-label" text="CLAIM +100 COINS" class="portal-primary-btn-label" picking-mode="Ignore" />
+                </ui:Button>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- PLAYER FEEDBACK SURVEY MODAL -->
+        <ui:VisualElement name="survey-backdrop" class="portal-backdrop">
+            <ui:VisualElement class="portal-modal survey-modal">
+                <ui:VisualElement class="modal-header-row">
+                    <ui:VisualElement picking-mode="Ignore">
+                        <ui:Label text="QUICK PLAYER SURVEY" class="portal-modal-title" picking-mode="Ignore" />
+                        <ui:Label name="survey-reward-sub" text="TELL US WHAT YOU LIKED · EARN +200 BONUS COINS!" class="portal-modal-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Button name="survey-close-btn" text="X" class="close-x-btn" />
+                </ui:VisualElement>
+
+                <ui:Label text="1. HOW FUN IS DRIFTRACER?" class="survey-q-label" picking-mode="Ignore" />
+                <ui:VisualElement class="star-row">
+                    <ui:Button name="star-1" class="star-btn star-btn--spaced"><ui:Label text="1 ★" class="star-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="star-2" class="star-btn star-btn--spaced"><ui:Label text="2 ★" class="star-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="star-3" class="star-btn star-btn--spaced"><ui:Label text="3 ★" class="star-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="star-4" class="star-btn star-btn--spaced"><ui:Label text="4 ★" class="star-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="star-5" class="star-btn star-btn--active"><ui:Label text="5 ★" class="star-label" picking-mode="Ignore" /></ui:Button>
+                </ui:VisualElement>
+
+                <ui:Label text="2. WHAT DID YOU LIKE MOST? (TAP ALL THAT APPLY)" class="survey-q-label" picking-mode="Ignore" />
+                <ui:VisualElement class="chip-grid">
+                    <ui:Button name="chip-drift" class="survey-chip survey-chip--active"><ui:Label text="DRIFTING &amp; BOOST" class="chip-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="chip-tracks" class="survey-chip"><ui:Label text="TRACKS &amp; VISUALS" class="chip-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="chip-compete" class="survey-chip"><ui:Label text="COMPETE GHOSTS" class="chip-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="chip-audio" class="survey-chip"><ui:Label text="MUSIC &amp; SOUND" class="chip-label" picking-mode="Ignore" /></ui:Button>
+                    <ui:Button name="chip-controls" class="survey-chip"><ui:Label text="CONTROLS &amp; FEEL" class="chip-label" picking-mode="Ignore" /></ui:Button>
+                </ui:VisualElement>
+
+                <ui:Label text="3. WHAT SHOULD WE ADD NEXT? (OPTIONAL)" class="survey-q-label" picking-mode="Ignore" />
+                <ui:TextField name="survey-comment-input" class="survey-comment-input" />
+
+                <ui:VisualElement class="survey-footer-row">
+                    <ui:Button name="survey-skip-btn" class="portal-secondary-btn portal-btn--spaced">
+                        <ui:Label text="LATER" class="portal-secondary-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="survey-submit-btn" class="portal-primary-btn survey-submit-btn">
+                        <ui:Label name="survey-submit-label" text="SUBMIT &amp; CLAIM +200" class="portal-primary-btn-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- SIMULATED PORTAL AD OVERLAY (Editor / GitHub Preview before Portal SDK) -->
+        <ui:VisualElement name="ad-backdrop" class="portal-backdrop ad-backdrop">
+            <ui:VisualElement class="ad-card">
+                <ui:Label name="ad-heading-label" text="REWARDED VIDEO" class="ad-heading" picking-mode="Ignore" />
+                <ui:Label name="ad-sub-label" text="UNLOCKING 2X COINS" class="ad-sub" picking-mode="Ignore" />
+                <ui:Label name="ad-timer-label" text="3s" class="ad-timer" picking-mode="Ignore" />
+                <ui:Label text="PORTAL AD SLOT · AUDIO MUTED &amp; GAME PAUSED" class="ad-foot" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- FLOATING PORTAL TOAST -->
+        <ui:VisualElement name="portal-toast" class="portal-toast" picking-mode="Ignore">
+            <ui:Label name="portal-toast-label" text="+100 COINS!" class="portal-toast-label" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
