@@ -26,6 +26,7 @@ public class CrowdAnimator : MonoBehaviour
     private readonly List<FlashEntry> flashes = new List<FlashEntry>();
 
     private float cheerEnergy;
+    private float booEnergy;
     private float beatTime;
 
     // Matches RaceAudio's 128 BPM synth pulse (128 / 60 = 2.1333 beats/sec)
@@ -62,6 +63,7 @@ public class CrowdAnimator : MonoBehaviour
     /// <summary>Triggers an excited crowd jump & camera-flash burst (e.g., GO!, checkpoint, lap, finish).</summary>
     public void TriggerCheer(float intensity = 1f)
     {
+        booEnergy = 0f;
         cheerEnergy = Mathf.Clamp(Mathf.Max(cheerEnergy, intensity), 0f, 1.8f);
 
         // Immediately pop a few camera flashes across the stands
@@ -77,6 +79,13 @@ public class CrowdAnimator : MonoBehaviour
         }
     }
 
+    /// <summary>Crowd slumps & shakes side-to-side in disappointment when the player crashes or falls off.</summary>
+    public void TriggerBoo(float intensity = 1f)
+    {
+        cheerEnergy = 0f;
+        booEnergy = Mathf.Clamp(Mathf.Max(booEnergy, intensity), 0f, 1.4f);
+    }
+
     void Update()
     {
         float dt = Time.deltaTime;
@@ -85,6 +94,8 @@ public class CrowdAnimator : MonoBehaviour
         beatTime += dt * BeatsPerSecond * Mathf.PI * 2f;
         if (cheerEnergy > 0f)
             cheerEnergy = Mathf.MoveTowards(cheerEnergy, 0f, dt * 0.95f);
+        if (booEnergy > 0f)
+            booEnergy = Mathf.MoveTowards(booEnergy, 0f, dt * 0.95f);
 
         float ampScale = 1f + cheerEnergy * 2.2f;
         float speedMult = 1f + cheerEnergy * 1.15f;
@@ -94,9 +105,17 @@ public class CrowdAnimator : MonoBehaviour
             SpectatorEntry s = spectators[i];
             if (s.transform == null) continue;
 
-            float wave = Mathf.Abs(Mathf.Sin(beatTime * 0.5f * speedMult + s.phase));
-            float jump = wave * s.bobAmp * ampScale;
-            s.transform.localPosition = s.baseLocalPos + new Vector3(0f, jump, 0f);
+            if (booEnergy > 0.01f)
+            {
+                float shakeX = Mathf.Sin(Time.unscaledTime * 22f + s.phase) * 0.06f * booEnergy;
+                s.transform.localPosition = s.baseLocalPos + new Vector3(shakeX, -0.04f * booEnergy, 0f);
+            }
+            else
+            {
+                float wave = Mathf.Abs(Mathf.Sin(beatTime * 0.5f * speedMult + s.phase));
+                float jump = wave * s.bobAmp * ampScale;
+                s.transform.localPosition = s.baseLocalPos + new Vector3(0f, jump, 0f);
+            }
         }
 
         for (int i = 0; i < flashes.Count; i++)

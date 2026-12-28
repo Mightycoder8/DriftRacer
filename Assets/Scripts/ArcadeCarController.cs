@@ -10,16 +10,19 @@ public class ArcadeCarController : MonoBehaviour
     public float maxSpeed = 16f;
 
     [Header("Smooth Steering & Drift")]
-    public float turnSpeed = 200f;
+    public float turnSpeed = 150f;
     public float steerSmoothness = 9f; // Higher = snappier wheel turn
     [Range(0f, 1f)] public float straightGrip = 0.10f;
     [Range(0f, 1f)] public float cornerDriftGrip = 0.88f;
+
+    public event System.Action<float> HardCrashOccurred;
 
     [Header("Tire Skid Trails (Auto-created if empty)")]
     public TrailRenderer[] skidTrails;
     public float rearWheelSpacing = 0.24f;
     public float rearWheelOffset = -0.35f;
-    public float skidSlipThreshold = 2.0f;
+    public float skidSlipThreshold = 1.45f;
+    public float skidTrailLifetime = 4.8f;
 
     [Header("Center Racing Line Trail")]
     public bool showCenterRacingLine = true;
@@ -53,10 +56,119 @@ public class ArcadeCarController : MonoBehaviour
     private float currentSteer;
     private float lastSparkEmitTime;
     private float lastSmokeEmitTime;
+    private float lastHardCrashTime;
+    private int driftZoneOverlapCount;
+    private float hydroplaneTimer;
+    private float empSlowTimer;
+    private float surfaceStraightGripOverride = -1f;
+    private float surfaceCornerGripOverride = -1f;
+    private float surfaceSpeedMultiplier = 1f;
+    private float surfaceAccelMultiplier = 1f;
+    private float surfaceTurnMultiplier = 1f;
+    private float surfaceSteerSmoothMult = 1f;
+    private Gradient defaultSkidGradient;
+    private Gradient iceSkidGradient;
+    private Gradient hotSkidGradient;
+    private bool usingIceSkids;
+    private bool usingHotSkidColor;
 
     public bool IsSliding { get; private set; }
+    public bool IsHydroplaning => hydroplaneTimer > 0f;
+    public bool InDriftZone => driftZoneOverlapCount > 0;
+    public float DriftIntensity { get; private set; }
     public float CurrentSpeed => rb != null ? rb.linearVelocity.magnitude : 0f;
     public float CurrentSidewaysSpeed => rb != null ? Mathf.Abs(Vector2.Dot(rb.linearVelocity, transform.right)) : 0f;
+
+    public void SetTrackSurfaceProfile(TrackGenerator.TrackHazardMode mode)
+    {
+        hydroplaneTimer = 0f;
+        empSlowTimer = 0f;
+        surfaceStraightGripOverride = -1f;
+        surfaceCornerGripOverride = -1f;
+        surfaceSpeedMultiplier = 1f;
+        surfaceAccelMultiplier = 1f;
+        surfaceTurnMultiplier = 1f;
+        surfaceSteerSmoothMult = 1f;
+        usingIceSkids = false;
+
+        switch (mode)
+        {
+            case TrackGenerator.TrackHazardMode.IceCircuit:
+                // True glossy ice: low straight traction, long sweeping slides, icy steering inertia
+                surfaceStraightGripOverride = 0.72f;
+                surfaceCornerGripOverride = 0.955f;
+                surfaceAccelMultiplier = 0.78f;
+                surfaceSteerSmoothMult = 0.62f;
+                usingIceSkids = true;
+                break;
+
+            case TrackGenerator.TrackHazardMode.RainStorm:
+                // Wet storm asphalt: slightly looser grip + puddles trigger hydroplane skids
+                surfaceStraightGripOverride = 0.24f;
+                surfaceCornerGripOverride = 0.90f;
+                break;
+
+            case TrackGenerator.TrackHazardMode.NeonVoid:
+                // Cyber Overdrive: +16% top speed & razor-sharp reflex steering!
+                surfaceSpeedMultiplier = 1.16f;
+                surfaceAccelMultiplier = 1.18f;
+                surfaceTurnMultiplier = 1.16f;
+                surfaceSteerSmoothMult = 1.25f;
+                break;
+
+            case TrackGenerator.TrackHazardMode.LavaAbyss:
+                // High-stakes rail-less control: slightly tamed top speed for precision drifting
+                surfaceSpeedMultiplier = 0.95f;
+                break;
+        }
+
+        RefreshSkidGradient();
+    }
+
+    public void TriggerWaterPuddleHydroplane(float duration = 0.55f)
+    {
+        if (rb == null || !enabled) return;
+        hydroplaneTimer = Mathf.Max(hydroplaneTimer, duration);
+
+        // Kick rear slightly sideways in current turn direction (or gentle random slip) so puddle skid is unmistakable!
+        float dir = Mathf.Abs(currentSteer) > 0.1f ? -Mathf.Sign(currentSteer) : (Random.value < 0.5f ? -1f : 1f);
+        rb.AddForce(transform.right * dir * 2.4f, ForceMode2D.Impulse);
+        EmitWaterSplash();
+
+        if (raceAudio != null)
+            raceAudio.PlayWaterSplash();
+    }
+
+    public void TriggerVoidEmpSlow(float duration = 0.65f)
+    {
+        if (rb == null || !enabled) return;
+        empSlowTimer = Mathf.Max(empSlowTimer, duration);
+        rb.linearVelocity *= 0.76f;
+        EmitHazardSplash(new Color(0.95f, 0.20f, 0.95f, 1f));
+        if (raceAudio != null)
+            raceAudio.PlaySplit(false);
+    }
+
+    public void SetDriftZoneOverlap(bool entered)
+    {
+        driftZoneOverlapCount = Mathf.Max(0, driftZoneOverlapCount + (entered ? 1 : -1));
+    }
+
+    public void SetHotTireMarks(bool hot)
+    {
+        if (usingHotSkidColor == hot) return;
+        usingHotSkidColor = hot;
+        RefreshSkidGradient();
+    }
+
+    void RefreshSkidGradient()
+    {
+        if (skidTrails == null) return;
+        Gradient g = usingHotSkidColor ? hotSkidGradient : (usingIceSkids ? iceSkidGradient : defaultSkidGradient);
+        if (g == null) return;
+        foreach (var trail in skidTrails)
+            if (trail != null) trail.colorGradient = g;
+    }
 
     void Awake()
     {
@@ -67,14 +179,18 @@ public class ArcadeCarController : MonoBehaviour
         if (spriteShader != null)
             sharedTrailMaterial = new Material(spriteShader);
 
+        defaultSkidGradient = BuildSkidGradient(new Color(0.02f, 0.03f, 0.05f, 0.78f));
+        iceSkidGradient = BuildSkidGradient(new Color(0.68f, 0.92f, 1.00f, 0.65f));
+        hotSkidGradient = BuildSkidGradient(new Color(0.96f, 0.56f, 0.08f, 0.72f));
+
         if (skidTrails == null || skidTrails.Length == 0)
         {
             skidTrails = new TrailRenderer[]
             {
-                CreateTireTrail("SkidLeft",  new Vector3(-rearWheelSpacing, rearWheelOffset, 0f), 0.13f, 0.07f, 1.4f,
-                    new Color(0.03f, 0.05f, 0.09f, 0.52f), 4),
-                CreateTireTrail("SkidRight", new Vector3( rearWheelSpacing, rearWheelOffset, 0f), 0.13f, 0.07f, 1.4f,
-                    new Color(0.03f, 0.05f, 0.09f, 0.52f), 4)
+                CreateTireTrail("SkidLeft",  new Vector3(-rearWheelSpacing, rearWheelOffset, 0f), 0.17f, 0.13f, skidTrailLifetime,
+                    new Color(0.02f, 0.03f, 0.05f, 0.78f), 4),
+                CreateTireTrail("SkidRight", new Vector3( rearWheelSpacing, rearWheelOffset, 0f), 0.17f, 0.13f, skidTrailLifetime,
+                    new Color(0.02f, 0.03f, 0.05f, 0.78f), 4)
             };
         }
 
@@ -153,7 +269,12 @@ public class ArcadeCarController : MonoBehaviour
         rb.angularVelocity = 0f;
         currentSteer = 0f;
         moveInput = 0f;
+        hydroplaneTimer = 0f;
+        empSlowTimer = 0f;
+        driftZoneOverlapCount = 0;
         IsSliding = false;
+        DriftIntensity = 0f;
+        SetHotTireMarks(false);
         ClearTrails();
     }
 
@@ -194,7 +315,12 @@ public class ArcadeCarController : MonoBehaviour
         if (racingLineTrail != null) racingLineTrail.emitting = false;
         if (driftSmoke != null && driftSmoke.isPlaying) driftSmoke.Stop();
         currentSteer = 0f;
+        hydroplaneTimer = 0f;
+        empSlowTimer = 0f;
+        driftZoneOverlapCount = 0;
         IsSliding = false;
+        DriftIntensity = 0f;
+        SetHotTireMarks(false);
         if (baseScaleCaptured)
             transform.localScale = baseLocalScale;
         UpdateTailGlow(0.25f);
@@ -223,12 +349,19 @@ public class ArcadeCarController : MonoBehaviour
             targetSteer = Input.mousePosition.x < Screen.width * 0.5f ? -1f : 1f;
         }
 
-        currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, steerSmoothness * Time.deltaTime);
+        if (hydroplaneTimer > 0f)
+            hydroplaneTimer -= Time.deltaTime;
+        if (empSlowTimer > 0f)
+            empSlowTimer -= Time.deltaTime;
+
+        float activeSteerSmooth = steerSmoothness * surfaceSteerSmoothMult;
+        currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, activeSteerSmooth * Time.deltaTime);
         moveInput = autoAccelerate ? 1f : Input.GetAxisRaw("Vertical");
 
         float sidewaysSpeed = Mathf.Abs(Vector2.Dot(rb.linearVelocity, transform.right));
-        bool isSliding = sidewaysSpeed > skidSlipThreshold && rb.linearVelocity.magnitude > 3.5f;
+        bool isSliding = (sidewaysSpeed > skidSlipThreshold || hydroplaneTimer > 0f) && rb.linearVelocity.magnitude > 3.5f;
         IsSliding = isSliding;
+        DriftIntensity = isSliding ? Mathf.Clamp01(sidewaysSpeed / 4.2f) : 0f;
 
         if (skidTrails != null)
         {
@@ -239,7 +372,7 @@ public class ArcadeCarController : MonoBehaviour
         if (racingLineTrail != null)
             racingLineTrail.emitting = showCenterRacingLine && enabled;
 
-        if (isSliding && driftSmoke != null && Time.time - lastSmokeEmitTime >= 0.035f)
+        if (isSliding && driftSmoke != null && Time.time - lastSmokeEmitTime >= 0.026f)
         {
             lastSmokeEmitTime = Time.time;
             EmitDriftSmokeAtRearWheels();
@@ -252,23 +385,31 @@ public class ArcadeCarController : MonoBehaviour
     void FixedUpdate()
     {
         float forwardSpeed = Vector2.Dot(rb.linearVelocity, transform.up);
+        float effMaxSpeed = maxSpeed * surfaceSpeedMultiplier * (hydroplaneTimer > 0f ? 0.91f : 1f) * (empSlowTimer > 0f ? 0.74f : 1f);
+        float effAccel = acceleration * surfaceAccelMultiplier * (empSlowTimer > 0f ? 0.68f : 1f);
 
-        bool canAccelerateForward = moveInput > 0f && forwardSpeed < maxSpeed;
-        bool canAccelerateBackward = moveInput < 0f && forwardSpeed > -maxSpeed * 0.5f;
+        bool canAccelerateForward = moveInput > 0f && forwardSpeed < effMaxSpeed;
+        bool canAccelerateBackward = moveInput < 0f && forwardSpeed > -effMaxSpeed * 0.5f;
         if (canAccelerateBackward || canAccelerateForward)
         {
-            rb.AddForce(transform.up * moveInput * acceleration, ForceMode2D.Force);
+            rb.AddForce(transform.up * moveInput * effAccel, ForceMode2D.Force);
         }
 
         Vector2 forwardVel = transform.up * Vector2.Dot(rb.linearVelocity, transform.up);
         Vector2 rightVel = transform.right * Vector2.Dot(rb.linearVelocity, transform.right);
 
-        float grip = Mathf.Lerp(straightGrip, cornerDriftGrip, Mathf.Abs(currentSteer));
+        float baseStraight = surfaceStraightGripOverride >= 0f ? surfaceStraightGripOverride : straightGrip;
+        float baseCorner = surfaceCornerGripOverride >= 0f ? surfaceCornerGripOverride : cornerDriftGrip;
+        float grip = Mathf.Lerp(baseStraight, baseCorner, Mathf.Abs(currentSteer));
+        if (hydroplaneTimer > 0f)
+            grip = Mathf.Max(grip, 0.945f); // Hydroplaning puddle skid!
+
         rb.linearVelocity = forwardVel + rightVel * grip;
 
         float speedFactor = Mathf.Clamp01(rb.linearVelocity.magnitude / 2.5f);
         float reverseSign = forwardSpeed >= -0.25f ? 1f : -1f;
-        float rotation = -currentSteer * turnSpeed * speedFactor * reverseSign * Time.fixedDeltaTime;
+        float activeTurn = turnSpeed * surfaceTurnMultiplier * (hydroplaneTimer > 0f ? 0.82f : 1f);
+        float rotation = -currentSteer * activeTurn * speedFactor * reverseSign * Time.fixedDeltaTime;
         rb.MoveRotation(rb.rotation + rotation);
     }
 
@@ -368,16 +509,30 @@ public class ArcadeCarController : MonoBehaviour
 
     void EmitSingleSmokePuff(Vector3 worldPos, Vector2 baseVel)
     {
+        Color puffCol = usingHotSkidColor
+            ? new Color(1.0f, 0.88f, 0.45f, 0.36f)
+            : new Color(0.90f, 0.95f, 1.0f, 0.34f);
+
         var ep = new ParticleSystem.EmitParams
         {
             position = worldPos,
-            velocity = new Vector3(baseVel.x + Random.Range(-0.8f, 0.8f), baseVel.y + Random.Range(-0.8f, 0.8f), 0f),
-            startSize = Random.Range(0.22f, 0.36f),
-            startLifetime = Random.Range(0.28f, 0.45f),
-            startColor = new Color(0.88f, 0.94f, 1f, 0.26f),
+            velocity = new Vector3(baseVel.x + Random.Range(-0.9f, 0.9f), baseVel.y + Random.Range(-0.9f, 0.9f), 0f),
+            startSize = Random.Range(0.28f, 0.46f),
+            startLifetime = Random.Range(0.34f, 0.54f),
+            startColor = puffCol,
             applyShapeToPosition = false
         };
         driftSmoke.Emit(ep, 1);
+    }
+
+    static Gradient BuildSkidGradient(Color c)
+    {
+        Gradient g = new Gradient();
+        g.SetKeys(
+            new GradientColorKey[] { new GradientColorKey(c, 0f), new GradientColorKey(c, 1f) },
+            new GradientAlphaKey[] { new GradientAlphaKey(c.a, 0f), new GradientAlphaKey(c.a * 0.55f, 0.72f), new GradientAlphaKey(0f, 1f) }
+        );
+        return g;
     }
 
     void OnCollisionEnter2D(Collision2D collision)
@@ -392,6 +547,33 @@ public class ArcadeCarController : MonoBehaviour
 
         if (raceAudio != null)
             raceAudio.PlayWallBump(impact / Mathf.Max(1f, maxSpeed));
+
+        // Notify RaceManager on hard wall slams so the crowd can react with a boo!
+        if (impact >= 7.0f && Time.unscaledTime - lastHardCrashTime > 1.6f)
+        {
+            lastHardCrashTime = Time.unscaledTime;
+            HardCrashOccurred?.Invoke(impact);
+        }
+    }
+
+    public void EmitWaterSplash()
+    {
+        if (railSparks == null) return;
+        var emitParams = new ParticleSystem.EmitParams
+        {
+            position = transform.position,
+            applyShapeToPosition = false
+        };
+        for (int i = 0; i < 20; i++)
+        {
+            float ang = Random.Range(0f, Mathf.PI * 2f);
+            float spd = Random.Range(2.5f, 7.5f);
+            emitParams.velocity = new Vector3(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd, 0f);
+            emitParams.startLifetime = Random.Range(0.22f, 0.45f);
+            emitParams.startSize = Random.Range(0.16f, 0.34f);
+            emitParams.startColor = Color.Lerp(new Color(0.42f, 0.86f, 1f, 0.9f), Color.white, Random.Range(0f, 0.55f));
+            railSparks.Emit(emitParams, 1);
+        }
     }
 
     void OnCollisionStay2D(Collision2D collision)
@@ -402,6 +584,29 @@ public class ArcadeCarController : MonoBehaviour
 
         ContactPoint2D contact = collision.GetContact(0);
         EmitRailSparks(contact.point, contact.normal, 4);
+    }
+
+    /// <summary>Emits a dramatic radial ember/magma or neon splash burst when falling off a rail-less track.</summary>
+    public void EmitHazardSplash(Color burstColor)
+    {
+        if (railSparks == null) return;
+
+        var emitParams = new ParticleSystem.EmitParams
+        {
+            position = transform.position,
+            applyShapeToPosition = false
+        };
+
+        for (int i = 0; i < 36; i++)
+        {
+            float ang = (i / 36f) * Mathf.PI * 2f + Random.Range(-0.15f, 0.15f);
+            float spd = Random.Range(3.0f, 11.5f);
+            emitParams.velocity = new Vector3(Mathf.Cos(ang) * spd, Mathf.Sin(ang) * spd, 0f);
+            emitParams.startLifetime = Random.Range(0.28f, 0.62f);
+            emitParams.startSize = Random.Range(0.18f, 0.42f);
+            emitParams.startColor = Color.Lerp(burstColor, Color.yellow, Random.Range(0f, 0.45f));
+            railSparks.Emit(emitParams, 1);
+        }
     }
 
     void EmitRailSparks(Vector2 point, Vector2 normal, int count)

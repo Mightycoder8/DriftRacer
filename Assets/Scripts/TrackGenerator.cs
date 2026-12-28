@@ -8,13 +8,23 @@ public class TrackGenerator : MonoBehaviour
 
     [Header("Visual Style")]
     public float trackScale = 2.2f;
+    [Tooltip("Extra flowing scale multiplier so circuits feel spacious and sweeping without exhausting lap length.")]
+    public float trackSizeMultiplier = 1.22f;
     public float trackWidth = 6.0f;
+    [Tooltip("Minimum flowing road width so players have comfortable room to initiate and hold smooth drifts.")]
+    public float minFlowTrackWidth = 6.55f;
     public int smoothnessPerSegment = 14;
     public Color roadColor = new Color(0.137f, 0.157f, 0.200f, 1f);     // Dark charcoal asphalt (#232833)
     public Color curbPrimary = new Color(0.851f, 0.169f, 0.169f, 1f);   // Crisp racing red (#D92B2B)
     public Color curbSecondary = new Color(0.957f, 0.965f, 0.973f, 1f); // Crisp curb white (#F4F6F8)
     public float curbWidth = 0.56f;
     public int curbDashLength = 3;
+
+    [Header("Track Variety & Interactive Features")]
+    public bool spawnBoostPads = true;
+    public bool spawnDriftZones = true;
+    [Tooltip("Cycles subtle circuit visual palettes across campaign levels (disabled automatically when a custom Portal theme is equipped).")]
+    public bool useLevelBiomePalette = true;
 
     [Header("Trackside Atmosphere")]
     public bool spawnAtmosphereProps = true;
@@ -34,7 +44,27 @@ public class TrackGenerator : MonoBehaviour
     public float fallbackMaxSpeed = 16f;
     public float fallbackAcceleration = 20f;
 
+    public enum TrackHazardMode
+    {
+        GuardRails,
+        LavaAbyss,
+        IceCircuit,
+        NeonVoid,
+        RainStorm
+    }
+
+    public struct CampaignLevelInfo
+    {
+        public int levelIndex;
+        public string name;
+        public int laps;
+        public TrackHazardMode hazardMode;
+    }
+
     public string CurrentTrackName { get; private set; }
+    public TrackHazardMode CurrentHazardMode { get; private set; } = TrackHazardMode.GuardRails;
+    public bool HasGuardRails => CurrentHazardMode != TrackHazardMode.LavaAbyss;
+    public float ActiveHalfRoadWidth { get; private set; } = 3.25f;
     public bool IsCustomTrack { get; private set; }
     public bool IsTutorialTrack { get; private set; }
     public int CurrentTrackSeed { get; private set; }
@@ -64,43 +94,129 @@ public class TrackGenerator : MonoBehaviour
     {
         public string name;
         public Vector2[] points;
-        public SplineTrack(string name, Vector2[] points)
+        public int boostPadCount;
+        public int driftZoneCount;
+        public float widthBonus;
+        public TrackHazardMode hazardMode;
+        public SplineTrack(string name, Vector2[] points, int boostPadCount = 2, int driftZoneCount = 2, float widthBonus = 0f, TrackHazardMode hazardMode = TrackHazardMode.GuardRails)
         {
             this.name = name;
             this.points = points;
+            this.boostPadCount = boostPadCount;
+            this.driftZoneCount = driftZoneCount;
+            this.widthBonus = widthBonus;
+            this.hazardMode = hazardMode;
         }
     }
 
+    private struct BiomePalette
+    {
+        public Color road;
+        public Color curbA;
+        public Color curbB;
+        public Color runoff;
+        public Color grid;
+    }
+
+    private readonly BiomePalette[] campaignBiomes = new BiomePalette[]
+    {
+        // 0: Midnight Circuit (Classic Charcoal + Crimson Red)
+        new BiomePalette {
+            road = new Color(0.137f, 0.157f, 0.200f, 1f),
+            curbA = new Color(0.851f, 0.169f, 0.169f, 1f),
+            curbB = new Color(0.957f, 0.965f, 0.973f, 1f),
+            runoff = new Color(0.075f, 0.102f, 0.165f, 1f),
+            grid = new Color(0.15f, 0.20f, 0.30f, 0.24f)
+        },
+        // 1: Coastal Night (Deep Slate + Electric Cyan/White Curbs)
+        new BiomePalette {
+            road = new Color(0.125f, 0.165f, 0.215f, 1f),
+            curbA = new Color(0.000f, 0.720f, 0.880f, 1f),
+            curbB = new Color(0.930f, 0.975f, 1.000f, 1f),
+            runoff = new Color(0.055f, 0.115f, 0.175f, 1f),
+            grid = new Color(0.08f, 0.36f, 0.48f, 0.22f)
+        },
+        // 2: Sunset Canyon (Warm Asphalt + Racing Amber/Cream Curbs)
+        new BiomePalette {
+            road = new Color(0.165f, 0.148f, 0.172f, 1f),
+            curbA = new Color(0.950f, 0.520f, 0.090f, 1f),
+            curbB = new Color(0.990f, 0.955f, 0.880f, 1f),
+            runoff = new Color(0.120f, 0.085f, 0.125f, 1f),
+            grid = new Color(0.36f, 0.22f, 0.16f, 0.22f)
+        },
+        // 3: Emerald GP (Dark Carbon + Racing Emerald/White Curbs)
+        new BiomePalette {
+            road = new Color(0.128f, 0.158f, 0.178f, 1f),
+            curbA = new Color(0.120f, 0.760f, 0.420f, 1f),
+            curbB = new Color(0.945f, 0.970f, 0.955f, 1f),
+            runoff = new Color(0.062f, 0.118f, 0.122f, 1f),
+            grid = new Color(0.12f, 0.34f, 0.28f, 0.22f)
+        }
+    };
+
     private readonly SplineTrack[] starterTracks = new SplineTrack[]
     {
+        // LV 1: Welcoming sweeping warm-up
         new SplineTrack("Switchback Oval", new Vector2[] {
-            new Vector2(-5f, -4f), new Vector2(-6f, 2f), new Vector2(-4f, 8f),
-            new Vector2(0f, 10f),  new Vector2(4f, 8f),  new Vector2(6f, 2f),
-            new Vector2(5f, -5f),  new Vector2(1f, -8f), new Vector2(-3f, -7f)
-        }),
+            new Vector2(-6f, -5f), new Vector2(-7f, 2f), new Vector2(-4f, 9f),
+            new Vector2(1f, 11f),  new Vector2(6f, 8f),  new Vector2(7f, 2f),
+            new Vector2(6f, -6f),  new Vector2(1f, -9f), new Vector2(-4f, -8f)
+        }, boostPadCount: 1, driftZoneCount: 2, widthBonus: 0.35f),
+
+        // LV 2: Fast straightaways + introduces Boost Pads
         new SplineTrack("Harbor Bend", new Vector2[] {
-            new Vector2(-6f, -6f), new Vector2(-6f, 4f), new Vector2(-5f, 9f),
-            new Vector2(-1f, 9f),  new Vector2(0f, 2f),  new Vector2(5f, 0f),
-            new Vector2(8f, -4f),  new Vector2(6f, -7f), new Vector2(0f, -7f)
-        }),
-        new SplineTrack("Pinball Loop", new Vector2[] {
-            new Vector2(-3f, 9f),  new Vector2(3f, 9f),  new Vector2(3f, 4f),
-            new Vector2(7f, 1f),   new Vector2(7f, -7f), new Vector2(3f, -9f),
-            new Vector2(-3f, -9f), new Vector2(-7f, -7f),new Vector2(-7f, 1f),
-            new Vector2(-3f, 4f)
-        }),
-        new SplineTrack("Hairpin Run", new Vector2[] {
-            new Vector2(-8f, 2f),  new Vector2(2f, 2f),  new Vector2(5f, 6f),
-            new Vector2(9f, 5f),   new Vector2(10f, 0f), new Vector2(8f, -5f),
-            new Vector2(4f, -6f),  new Vector2(2f, -2f), new Vector2(-8f, -2f),
-            new Vector2(-10f, 0f)
-        }),
+            new Vector2(-7f, -7f), new Vector2(-7f, 4f), new Vector2(-5f, 10f),
+            new Vector2(-1f, 10f), new Vector2(1f, 3f),  new Vector2(6f, 1f),
+            new Vector2(9f, -4f),  new Vector2(7f, -8f), new Vector2(0f, -8f)
+        }, boostPadCount: 2, driftZoneCount: 2, widthBonus: 0.15f),
+
+        // LV 3: RAIN STORM — Falling rain streaks + Water Puddles that hydroplane/skid the car!
+        new SplineTrack("Monsoon Chicanes", new Vector2[] {
+            new Vector2(-10f, -4f), new Vector2(-10f, 4f), new Vector2(-6f, 9f),
+            new Vector2(-1f, 5f),   new Vector2(4f, 9f),   new Vector2(9f, 5f),
+            new Vector2(10f, -3f),  new Vector2(5f, -8f),  new Vector2(0f, -4f),
+            new Vector2(-5f, -8f)
+        }, boostPadCount: 2, driftZoneCount: 3, widthBonus: 0.25f, hazardMode: TrackHazardMode.RainStorm),
+
+        // LV 4: NO GUARD RAILS — Molten Lava surrounds the circuit (NO Boost Pads for precision control!)
+        new SplineTrack("Volcano Loop", new Vector2[] {
+            new Vector2(-4f, 10f),  new Vector2(4f, 10f),  new Vector2(4f, 4f),
+            new Vector2(8f, 1f),    new Vector2(8f, -8f),  new Vector2(3f, -10f),
+            new Vector2(-4f, -10f), new Vector2(-8f, -7f), new Vector2(-8f, 1f),
+            new Vector2(-4f, 4f)
+        }, boostPadCount: 0, driftZoneCount: 3, widthBonus: 0.45f, hazardMode: TrackHazardMode.LavaAbyss),
+
+        // LV 5 (2-Lap Sprint): Sweeping high-speed endurance
         new SplineTrack("Ridge Sweep", new Vector2[] {
-            new Vector2(-9f, 4f),  new Vector2(-3f, 5f), new Vector2(0f, 0f),
-            new Vector2(4f, -1f),  new Vector2(7f, 5f),  new Vector2(11f, 4f),
-            new Vector2(11f, -5f), new Vector2(5f, -7f), new Vector2(-2f, -5f),
-            new Vector2(-9f, -6f)
-        })
+            new Vector2(-10f, 4f),  new Vector2(-3f, 6f),  new Vector2(1f, 0f),
+            new Vector2(5f, -1f),   new Vector2(8f, 6f),   new Vector2(12f, 4f),
+            new Vector2(12f, -6f),  new Vector2(5f, -8f),  new Vector2(-2f, -6f),
+            new Vector2(-10f, -7f)
+        }, boostPadCount: 3, driftZoneCount: 3, widthBonus: 0.15f),
+
+        // LV 6: NO GUARD RAILS — Molten Lava twin 180° hairpins (NO Boost Pads!)
+        new SplineTrack("Magma Hairpins", new Vector2[] {
+            new Vector2(-11f, -6.5f), new Vector2(0f, -6.5f), new Vector2(11f, -6.5f),
+            new Vector2(14.5f, 0f),   new Vector2(11f, 6.5f), new Vector2(3.5f, 6.5f),
+            new Vector2(0f, 2.5f),    new Vector2(-3.5f, 6.5f), new Vector2(-11f, 6.5f),
+            new Vector2(-14.5f, 0f)
+        }, boostPadCount: 0, driftZoneCount: 3, widthBonus: 0.55f, hazardMode: TrackHazardMode.LavaAbyss),
+
+        // LV 7: TRUE SLIPPERY ICE + Falling Snow!
+        new SplineTrack("Glacier Speedway", new Vector2[] {
+            new Vector2(-11f, -6f), new Vector2(0f, -7f),  new Vector2(11f, -6f),
+            new Vector2(13f, 0f),   new Vector2(11f, 7f),  new Vector2(4f, 7f),
+            new Vector2(2f, 3f),    new Vector2(-2f, 3f),  new Vector2(-4f, 7f),
+            new Vector2(-11f, 7f),  new Vector2(-13f, 0f)
+        }, boostPadCount: 2, driftZoneCount: 3, widthBonus: 0.45f, hazardMode: TrackHazardMode.IceCircuit),
+
+        // LV 8: CYBER OVERDRIVE — NO RAILS + Hyper-Speed Overdrive (+16% speed, faster turbo, cyber sparks!)
+        new SplineTrack("Cyber Overdrive", new Vector2[] {
+            new Vector2(-12f, -6f), new Vector2(-2f, -7f), new Vector2(9f, -7f),
+            new Vector2(13f, -2f),  new Vector2(10f, 3f),  new Vector2(4f, 1f),
+            new Vector2(2f, 8f),    new Vector2(-4f, 10f), new Vector2(-9f, 6f),
+            new Vector2(-7f, 1f),   new Vector2(-12f, -1f)
+        }, boostPadCount: 2, driftZoneCount: 4, widthBonus: 0.50f, hazardMode: TrackHazardMode.NeonVoid)
     };
 
     private readonly Vector2[] tutorialControlPoints = new Vector2[]
@@ -123,9 +239,12 @@ public class TrackGenerator : MonoBehaviour
         new Vector2(-15.2f, -3.2f)
     };
 
-    private readonly string[] endlessPrefixes = { "Apex", "Drift", "Coastal", "Canyon", "Night", "Horizon" };
+    private readonly string[] endlessPrefixes = { "Speedway", "Drift Park", "Chicane Run", "Grand Circuit", "Apex", "Coastal", "Canyon", "Horizon" };
 
     private Vector2[] currentControlPoints;
+    private int currentTargetBoostPads = 2;
+    private int currentTargetDriftZones = 2;
+    private float currentWidthBonus;
     private Transform trackContainer;
 
     // Cached runtime assets (freed cleanly in OnDestroy)
@@ -136,22 +255,72 @@ public class TrackGenerator : MonoBehaviour
     private Sprite solidSquareSprite;
     private Sprite tireSprite;
     private Sprite chevronSprite;
+    private Sprite boostPadSprite;
+    private Sprite driftZoneSprite;
+    private Sprite waterPuddleSprite;
+    private Sprite empZoneSprite;
+    private Sprite lavaFieldSprite;
+    private Sprite neonVoidSprite;
     private Sprite glowSprite;
     private Sprite gridBoxSprite;
     private Sprite spectatorSprite;
+
+    public int StarterTrackCount => starterTracks.Length;
+
+    public CampaignLevelInfo GetCampaignLevelInfo(int levelIndex)
+    {
+        int idx = Mathf.Max(0, levelIndex);
+        int laps = GetLapsForLevel(idx);
+        if (idx < starterTracks.Length)
+        {
+            var st = starterTracks[idx];
+            return new CampaignLevelInfo { levelIndex = idx, name = st.name, laps = laps, hazardMode = st.hazardMode };
+        }
+        int tier = idx - starterTracks.Length;
+        string[] endlessNames = { "Speedway", "Monsoon Run", "Lava Park", "Ice Chicane", "Cyber Overdrive" };
+        TrackHazardMode[] endlessHazards = {
+            TrackHazardMode.GuardRails,
+            TrackHazardMode.RainStorm,
+            TrackHazardMode.LavaAbyss,
+            TrackHazardMode.IceCircuit,
+            TrackHazardMode.NeonVoid
+        };
+        int slot = tier % endlessHazards.Length;
+        return new CampaignLevelInfo
+        {
+            levelIndex = idx,
+            name = $"{endlessNames[slot]} #{idx + 1}",
+            laps = laps,
+            hazardMode = endlessHazards[slot]
+        };
+    }
+
+    public static string GetHazardBadgeText(TrackHazardMode mode)
+    {
+        switch (mode)
+        {
+            case TrackHazardMode.LavaAbyss: return "LAVA · NO RAILS";
+            case TrackHazardMode.IceCircuit: return "SLIPPERY ICE · SNOW";
+            case TrackHazardMode.NeonVoid: return "CYBER OVERDRIVE · EMP DODGE";
+            case TrackHazardMode.RainStorm: return "RAIN STORM · PUDDLES";
+            default: return "CLASSIC RAILS";
+        }
+    }
 
     void Awake()
     {
         wallMaterial = new PhysicsMaterial2D("WallSlide")
         {
             friction = 0f,
-            bounciness = 0.25f
+            bounciness = 0.12f
         };
 
         Shader spriteShader = Shader.Find("Sprites/Default");
         if (spriteShader != null)
             sharedLineMaterial = new Material(spriteShader);
 
+        // Resume cleanly from the player's saved campaign level instead of restarting at Level 1
+        currentLevel = GameSaveManager.CurrentLevel;
         GenerateNewLevel(currentLevel);
     }
 
@@ -169,6 +338,7 @@ public class TrackGenerator : MonoBehaviour
     public int GenerateNewLevel(int levelIndex)
     {
         currentLevel = Mathf.Max(0, levelIndex);
+        GameSaveManager.CurrentLevel = currentLevel;
         IsCustomTrack = false;
         IsTutorialTrack = false;
         CurrentTrackSeed = 0;
@@ -177,17 +347,27 @@ public class TrackGenerator : MonoBehaviour
 
         if (currentLevel < starterTracks.Length)
         {
-            CurrentTrackName = starterTracks[currentLevel].name;
-            currentControlPoints = starterTracks[currentLevel].points;
+            var st = starterTracks[currentLevel];
+            CurrentTrackName = st.name;
+            CurrentHazardMode = st.hazardMode;
+            currentControlPoints = st.points;
+            currentTargetBoostPads = st.boostPadCount;
+            currentTargetDriftZones = st.driftZoneCount;
+            currentWidthBonus = st.widthBonus;
         }
         else
         {
             int seed = 10000 + currentLevel * 7919;
-            var rng = new System.Random(seed);
-            string prefix = endlessPrefixes[rng.Next(endlessPrefixes.Length)];
-            CurrentTrackName = $"{prefix} #{currentLevel + 1}";
+            int tier = currentLevel - starterTracks.Length;
+            int archetype = tier % 4;
+            var info = GetCampaignLevelInfo(currentLevel);
+            CurrentTrackName = info.name;
+            CurrentHazardMode = info.hazardMode;
             CurrentTrackSeed = seed;
-            currentControlPoints = GenerateDeterministicCircuit(seed, currentLevel - starterTracks.Length);
+            currentControlPoints = GenerateDeterministicCircuit(seed, tier, 5, archetype);
+            currentTargetBoostPads = CurrentHazardMode == TrackHazardMode.LavaAbyss ? 0 : (archetype == 0 ? 4 : 2);
+            currentTargetDriftZones = archetype == 1 ? 4 : 3;
+            currentWidthBonus = (CurrentHazardMode == TrackHazardMode.LavaAbyss || CurrentHazardMode == TrackHazardMode.NeonVoid || CurrentHazardMode == TrackHazardMode.IceCircuit) ? 0.45f : 0.20f;
         }
 
         return BuildSmoothTrack(currentControlPoints);
@@ -199,15 +379,20 @@ public class TrackGenerator : MonoBehaviour
     {
         IsCustomTrack = true;
         IsTutorialTrack = false;
+        CurrentHazardMode = TrackHazardMode.GuardRails;
         CurrentTrackSeed = seed;
         TargetLaps = Mathf.Clamp(laps, 1, 5);
         CustomCheckpointOverride = Mathf.Clamp(checkpoints, 1, 20);
 
         var rng = new System.Random(seed);
+        int archetype = Mathf.Abs(seed) % 4;
         string prefix = endlessPrefixes[rng.Next(endlessPrefixes.Length)];
         int displayCode = Mathf.Abs(seed % 900) + 100;
         CurrentTrackName = $"{prefix} #{displayCode}";
-        currentControlPoints = GenerateDeterministicCircuit(seed, rng.Next(0, 6), CustomCheckpointOverride);
+        currentControlPoints = GenerateDeterministicCircuit(seed, rng.Next(0, 6), CustomCheckpointOverride, archetype);
+        currentTargetBoostPads = Mathf.Clamp(CustomCheckpointOverride / 2, 1, 5);
+        currentTargetDriftZones = Mathf.Clamp(CustomCheckpointOverride / 2 + 1, 2, 6);
+        currentWidthBonus = 0.15f;
 
         return BuildSmoothTrack(currentControlPoints);
     }
@@ -217,17 +402,17 @@ public class TrackGenerator : MonoBehaviour
     {
         IsCustomTrack = false;
         IsTutorialTrack = true;
+        CurrentHazardMode = TrackHazardMode.GuardRails;
         CurrentTrackSeed = 0;
         TargetLaps = 1;
         CustomCheckpointOverride = 3;
         CurrentTrackName = "Drift School";
         currentControlPoints = tutorialControlPoints;
+        currentTargetBoostPads = 1;
+        currentTargetDriftZones = 2;
+        currentWidthBonus = 0.9f;
 
-        float savedWidth = trackWidth;
-        trackWidth = Mathf.Max(savedWidth, 7.4f);
-        int cps = BuildSmoothTrack(currentControlPoints);
-        trackWidth = savedWidth;
-        return cps;
+        return BuildSmoothTrack(currentControlPoints);
     }
 
     public int RebuildCurrentLevel()
@@ -244,31 +429,36 @@ public class TrackGenerator : MonoBehaviour
         return BuildSmoothTrack(currentControlPoints);
     }
 
-    Vector2[] GenerateDeterministicCircuit(int seed, int difficultyTier, int checkpointCount = 5)
+    Vector2[] GenerateDeterministicCircuit(int seed, int difficultyTier, int checkpointCount = 5, int archetype = 0)
     {
         var rng = new System.Random(seed ^ 0x5A3C91);
         int extra = Mathf.Clamp(difficultyTier, 0, 8);
         int cps = Mathf.Clamp(checkpointCount, 1, 20);
 
-        // Scale circuit size, radius, and corner count smoothly with checkpoint count
+        // Scale circuit size, radius, and corner count smoothly with checkpoint count & archetype
         float cpNorm = Mathf.Clamp01((cps - 3f) / 17f); // 0 at 3 CPs -> 1 at 20 CPs
         int cpExtraPoints = Mathf.RoundToInt(Mathf.Lerp(-1f, 11f, cpNorm));
-        int pointCount = Mathf.Clamp(10 + rng.Next(0, 3) + extra / 4 + cpExtraPoints, 8, 24);
+        int basePoints = archetype == 0 ? 10 : (archetype == 2 ? 13 : 11);
+        int pointCount = Mathf.Clamp(basePoints + rng.Next(0, 3) + extra / 4 + cpExtraPoints, 8, 24);
 
-        float sizeScale = Mathf.Lerp(0.84f, 2.05f, cpNorm);
-        float baseRadius = (9.2f + (float)rng.NextDouble() * 1.8f) * sizeScale;
-        float maxWobble = (2.1f + (float)rng.NextDouble() * 1.2f) * Mathf.Lerp(0.85f, 2.25f, cpNorm);
-        float aspectX = 1.14f + (float)rng.NextDouble() * 0.28f;
+        float archScale = archetype == 0 ? 1.14f : (archetype == 3 ? 1.10f : 1.0f);
+        float sizeScale = Mathf.Lerp(0.92f, 2.05f, cpNorm) * archScale;
+        float baseRadius = (9.6f + (float)rng.NextDouble() * 1.8f) * sizeScale;
+        float wobbleMult = archetype == 0 ? 0.72f : (archetype == 2 ? 1.28f : 1.05f);
+        float maxWobble = (2.1f + (float)rng.NextDouble() * 1.1f) * wobbleMult * Mathf.Lerp(0.85f, 2.20f, cpNorm);
+        float aspectX = archetype == 0
+            ? (1.32f + (float)rng.NextDouble() * 0.22f)
+            : (1.12f + (float)rng.NextDouble() * 0.28f);
 
-        // Add subtle multi-lobe harmonic waves on larger circuits so big tracks stay twisty & fun
-        float lobeAmp = baseRadius * Mathf.Lerp(0.06f, 0.22f, cpNorm);
-        int lobeFreq = rng.Next(2, 5);
+        // Distinct harmonic shapes per archetype (Speedway 2-lobe oval, Drift 3-lobe hairpins, Chicane 4-lobe S-bends)
+        float lobeAmp = baseRadius * (archetype == 0 ? 0.10f : archetype == 1 ? 0.22f : archetype == 2 ? 0.19f : 0.15f);
+        int lobeFreq = archetype == 0 ? 2 : archetype == 1 ? 3 : archetype == 2 ? 4 : rng.Next(2, 5);
         float lobePhase = (float)(rng.NextDouble() * Mathf.PI * 2.0);
 
         Vector2[] pts = new Vector2[pointCount];
         float angleStep = Mathf.PI * 2f / pointCount;
         float phaseOffset = (float)(rng.NextDouble() * Mathf.PI * 2.0);
-        float minSafeRadius = Mathf.Max(6.2f, baseRadius * 0.50f);
+        float minSafeRadius = Mathf.Max(6.6f, baseRadius * 0.52f);
 
         for (int i = 0; i < pointCount; i++)
         {
@@ -303,14 +493,73 @@ public class TrackGenerator : MonoBehaviour
             TargetLaps = GetLapsForLevel(currentLevel);
         trackContainer = new GameObject($"Track_{(IsTutorialTrack ? "Tutorial" : IsCustomTrack ? CurrentTrackSeed.ToString() : (currentLevel + 1).ToString())}_{CurrentTrackName}").transform;
 
+        // Effective visual palette: rotate campaign biomes for level variety unless custom theme overrides
+        Color activeRoadColor = roadColor;
+        Color activeCurbA = curbPrimary;
+        Color activeCurbB = curbSecondary;
+        Color activeRunoff = runoffColor;
+        Color activeGrid = arenaGridColor;
+
+        if (useLevelBiomePalette && !IsTutorialTrack && campaignBiomes.Length > 0)
+        {
+            int biomeIdx = IsCustomTrack ? (Mathf.Abs(CurrentTrackSeed) % campaignBiomes.Length) : (currentLevel % campaignBiomes.Length);
+            var biome = campaignBiomes[biomeIdx];
+            activeRoadColor = biome.road;
+            activeCurbA = biome.curbA;
+            activeCurbB = biome.curbB;
+            activeRunoff = biome.runoff;
+            activeGrid = biome.grid;
+        }
+
+        // Hazard-specific visual overrides so players IMMEDIATELY recognize Lava / Ice / Void levels!
+        if (CurrentHazardMode == TrackHazardMode.LavaAbyss)
+        {
+            activeRoadColor = new Color(0.115f, 0.095f, 0.105f, 1f);    // Charred volcanic basalt asphalt
+            activeCurbA = new Color(1.000f, 0.320f, 0.040f, 1f);        // Molten magma orange edge
+            activeCurbB = new Color(0.180f, 0.060f, 0.050f, 1f);        // Charred obsidian hazard stripe
+            activeRunoff = new Color(0.950f, 0.280f, 0.020f, 0.92f);    // Glowing molten lava lip
+            activeGrid = new Color(1.000f, 0.380f, 0.060f, 0.16f);
+        }
+        else if (CurrentHazardMode == TrackHazardMode.IceCircuit)
+        {
+            activeRoadColor = new Color(0.175f, 0.255f, 0.345f, 1f);    // Frosted ice road sheen
+            activeCurbA = new Color(0.220f, 0.780f, 0.980f, 1f);        // Glacier cyan curb
+            activeCurbB = new Color(0.950f, 0.985f, 1.000f, 1f);        // Snow white curb
+            activeRunoff = new Color(0.105f, 0.200f, 0.300f, 1f);
+            activeGrid = new Color(0.550f, 0.880f, 1.000f, 0.20f);
+        }
+        else if (CurrentHazardMode == TrackHazardMode.NeonVoid)
+        {
+            activeRoadColor = new Color(0.085f, 0.100f, 0.165f, 1f);    // Deep cyber asphalt
+            activeCurbA = new Color(1.000f, 0.180f, 0.560f, 1f);        // Neon magenta laser edge
+            activeCurbB = new Color(0.000f, 0.900f, 1.000f, 1f);        // Electric cyan laser edge
+            activeRunoff = new Color(0.450f, 0.060f, 0.360f, 0.78f);    // Abyss drop glow
+            activeGrid = new Color(0.850f, 0.140f, 0.650f, 0.22f);
+        }
+        else if (CurrentHazardMode == TrackHazardMode.RainStorm)
+        {
+            activeRoadColor = new Color(0.095f, 0.125f, 0.175f, 1f);    // Dark rain-soaked asphalt
+            activeCurbA = new Color(0.180f, 0.580f, 0.940f, 1f);        // Storm blue curb
+            activeCurbB = new Color(0.860f, 0.930f, 0.980f, 1f);        // Misty silver-white curb
+            activeRunoff = new Color(0.055f, 0.095f, 0.155f, 1f);
+            activeGrid = new Color(0.220f, 0.480f, 0.760f, 0.22f);
+        }
+
+        // Bigger, more flowing track scale & comfortable drift width
+        float effectiveScale = trackScale * (IsTutorialTrack ? 1.05f : Mathf.Max(1f, trackSizeMultiplier));
+        float activeTrackWidth = Mathf.Max(trackWidth, minFlowTrackWidth) + currentWidthBonus;
+        if (IsTutorialTrack)
+            activeTrackWidth = Mathf.Max(activeTrackWidth, 7.5f);
+        ActiveHalfRoadWidth = activeTrackWidth * 0.5f;
+
         List<Vector3> centerPoints = new List<Vector3>();
         int n = controlPoints.Length;
         for (int i = 0; i < n; i++)
         {
-            Vector2 p0 = controlPoints[(i - 1 + n) % n] * trackScale;
-            Vector2 p1 = controlPoints[i] * trackScale;
-            Vector2 p2 = controlPoints[(i + 1) % n] * trackScale;
-            Vector2 p3 = controlPoints[(i + 2) % n] * trackScale;
+            Vector2 p0 = controlPoints[(i - 1 + n) % n] * effectiveScale;
+            Vector2 p1 = controlPoints[i] * effectiveScale;
+            Vector2 p2 = controlPoints[(i + 1) % n] * effectiveScale;
+            Vector2 p3 = controlPoints[(i + 2) % n] * effectiveScale;
 
             for (int s = 0; s < smoothnessPerSegment; s++)
             {
@@ -324,7 +573,7 @@ public class TrackGenerator : MonoBehaviour
         // Place Start/Finish on the straightest section so the checkered line connects cleanly
         centerPoints = RotateToStraightestStart(centerPoints);
 
-        float halfRoad = trackWidth * 0.5f;
+        float halfRoad = activeTrackWidth * 0.5f;
         float wallRadius = 0.14f;
         float wallOffset = halfRoad + wallRadius;
         float curbOffset = halfRoad + curbWidth * 0.42f;
@@ -372,21 +621,60 @@ public class TrackGenerator : MonoBehaviour
 
         Bounds b = new Bounds(centerPoints[0], Vector3.zero);
         for (int i = 1; i < ptCount; i++) b.Encapsulate(centerPoints[i]);
-        b.Expand(new Vector3(trackWidth * 2.2f + 6f, trackWidth * 2.2f + 6f, 0f));
+        b.Expand(new Vector3(activeTrackWidth * 2.2f + 6f, activeTrackWidth * 2.2f + 6f, 0f));
         TrackBounds = b;
+
+        Color savedRoad = roadColor, savedCurbA = curbPrimary, savedCurbB = curbSecondary, savedRunoff = runoffColor, savedGrid = arenaGridColor;
+        float savedWidth = trackWidth;
+        roadColor = activeRoadColor;
+        curbPrimary = activeCurbA;
+        curbSecondary = activeCurbB;
+        runoffColor = activeRunoff;
+        arenaGridColor = activeGrid;
+        trackWidth = activeTrackWidth;
 
         if (spawnAtmosphereProps)
         {
-            CreateArenaGrid(centerPoints);
-            CreateRibbon("TrackRunoff", centerPoints, trackWidth + curbWidth * 2f + 2.4f, runoffColor, -2);
+            if (CurrentHazardMode == TrackHazardMode.LavaAbyss || CurrentHazardMode == TrackHazardMode.NeonVoid)
+                CreateHazardSurroundField(TrackBounds, CurrentHazardMode);
+            else
+                CreateArenaGrid(centerPoints);
+
+            CreateRibbon("TrackRunoff", centerPoints, activeTrackWidth + curbWidth * 2f + 2.4f, activeRunoff, -2);
         }
 
         CreateDashedCurbs("LeftCurbs", ToVector3List(leftCurb), curbWidth, 0);
         CreateDashedCurbs("RightCurbs", ToVector3List(rightCurb), curbWidth, 0);
-        CreateRibbon("TrackAsphalt", centerPoints, trackWidth, roadColor, 1);
+        CreateRibbon("TrackAsphalt", centerPoints, activeTrackWidth, activeRoadColor, 1);
 
-        CreateSolidEdgeWall("LeftWall", leftWall, wallRadius);
-        CreateSolidEdgeWall("RightWall", rightWall, wallRadius);
+        // Only spawn solid guard-rail colliders on rail circuits; LavaAbyss & NeonVoid have NO guard rails!
+        if (HasGuardRails)
+        {
+            CreateSolidEdgeWall("LeftWall", leftWall, wallRadius);
+            CreateSolidEdgeWall("RightWall", rightWall, wallRadius);
+        }
+
+        // Apply surface-specific physics & boost tuning so Ice, Rain, Void & Lava all FEEL unique!
+        if (playerCar != null)
+        {
+            var arcade = playerCar.GetComponent<ArcadeCarController>();
+            if (arcade != null)
+                arcade.SetTrackSurfaceProfile(CurrentHazardMode);
+
+            var juice = playerCar.GetComponent<ArcadeJuiceController>();
+            if (juice != null)
+            {
+                // Lava: tamed precision boost (doesn't fling you into lava); Void: super-fast overdrive charge!
+                juice.trackBoostScale = CurrentHazardMode == TrackHazardMode.LavaAbyss ? 0.60f
+                    : (CurrentHazardMode == TrackHazardMode.NeonVoid ? 1.12f : 1.0f);
+                juice.trackChargeRateScale = CurrentHazardMode == TrackHazardMode.NeonVoid ? 1.45f
+                    : (CurrentHazardMode == TrackHazardMode.IceCircuit ? 1.25f : 1.0f);
+            }
+        }
+
+        // Spawn atmospheric track weather particles (Snow on Ice, Ash/Embers on Lava, Rain on RainStorm, Sparks on Void)
+        if (spawnAtmosphereProps && CurrentHazardMode != TrackHazardMode.GuardRails)
+            SpawnWeatherParticles(CurrentHazardMode);
 
         // Start/Finish gate (aligned cleanly across the straightest segment)
         Vector3 startPos = centerPoints[0];
@@ -401,14 +689,14 @@ public class TrackGenerator : MonoBehaviour
 
         var finishCol = finishObj.AddComponent<BoxCollider2D>();
         finishCol.isTrigger = true;
-        finishCol.size = new Vector2(trackWidth + 0.4f, 0.85f);
+        finishCol.size = new Vector2(activeTrackWidth + 0.4f, 0.85f);
 
         GameObject finishVisual = new GameObject("FinishVisual");
         finishVisual.transform.SetParent(finishObj.transform, false);
         var sr = finishVisual.AddComponent<SpriteRenderer>();
         sr.sprite = startFinishSprite != null ? startFinishSprite : GetOrCreateCheckeredSprite();
         sr.sortingOrder = 2;
-        float finishSpan = trackWidth + 0.12f;
+        float finishSpan = activeTrackWidth + 0.12f;
         finishVisual.transform.localScale = new Vector3(
             finishSpan / sr.sprite.bounds.size.x,
             0.58f / sr.sprite.bounds.size.y,
@@ -443,17 +731,355 @@ public class TrackGenerator : MonoBehaviour
 
             var col = cp.AddComponent<BoxCollider2D>();
             col.isTrigger = true;
-            col.size = new Vector2(trackWidth * 1.1f, 1.2f);
+            col.size = new Vector2(activeTrackWidth * 1.1f, 1.2f);
 
             if (spawnAtmosphereProps)
                 AttachCheckpointVisual(cp.transform, halfRoad);
         }
+
+        // Interactive On-Track Features: Boost Pads on straights & Apex Drift Zones on corners
+        SpawnTrackFeatures(centerPoints, tangents, normals, checkpointIndices, halfRoad);
+
+        // Restore serialized defaults after building track
+        roadColor = savedRoad;
+        curbPrimary = savedCurbA;
+        curbSecondary = savedCurbB;
+        runoffColor = savedRunoff;
+        arenaGridColor = savedGrid;
+        trackWidth = savedWidth;
 
         // Part 1: Curvature-aware realistic medal calibration (+ Multi-Lap & Gold Pace Ghost)
         CalibrateMedalTimes(centerPoints, checkpointIndices);
 
         LastCheckpointCount = checkpointTotal;
         return checkpointTotal;
+    }
+
+    void SpawnTrackFeatures(
+        List<Vector3> pts,
+        List<Vector2> tangents,
+        List<Vector2> normals,
+        int[] checkpointIndices,
+        float halfRoad)
+    {
+        int count = pts.Count;
+        if (count < 24) return;
+
+        GameObject featuresRoot = new GameObject("TrackFeatures");
+        featuresRoot.transform.SetParent(trackContainer);
+
+        // 1. Boost Pads on straightaways (intentionally skipped on LavaAbyss so boosts never fling you off into lava!)
+        if (spawnBoostPads && currentTargetBoostPads > 0 && CurrentHazardMode != TrackHazardMode.LavaAbyss)
+        {
+            Sprite padSpr = GetOrCreateBoostPadSprite();
+            int placedPads = 0;
+            int minSpacing = Mathf.Max(14, count / (currentTargetBoostPads + 2));
+            int lastPadIdx = -minSpacing;
+
+            for (int i = 10; i < count - 10 && placedPads < currentTargetBoostPads; i++)
+            {
+                if (i - lastPadIdx < minSpacing) continue;
+                if (IsNearCheckpoint(i, checkpointIndices, 4)) continue;
+
+                Vector2 prevDir = tangents[(i - 2 + count) % count];
+                Vector2 nextDir = tangents[(i + 2) % count];
+                float absTurn = Mathf.Abs(prevDir.x * nextDir.y - prevDir.y * nextDir.x);
+                if (absTurn > 0.085f) continue;
+
+                lastPadIdx = i;
+                placedPads++;
+
+                float ang = Mathf.Atan2(tangents[i].y, tangents[i].x) * Mathf.Rad2Deg - 90f;
+                GameObject pad = new GameObject($"BoostPad_{placedPads}");
+                pad.transform.SetParent(featuresRoot.transform);
+                pad.transform.position = pts[i];
+                pad.transform.rotation = Quaternion.Euler(0f, 0f, ang);
+
+                var col = pad.AddComponent<BoxCollider2D>();
+                col.isTrigger = true;
+                col.size = new Vector2(2.35f, 3.2f);
+
+                var sr = CreateSpriteChild(pad.transform, "PadVisual", padSpr, Vector3.zero,
+                    new Vector3(2.25f, 3.1f, 1f), new Color(0f, 0.90f, 1f, 0.85f), 2);
+
+                var comp = pad.AddComponent<TrackBoostPad>();
+                comp.Initialize(sr, new Color(0f, 0.90f, 1f, 0.85f));
+            }
+        }
+
+        // 2. Apex Drift Zones on sharp corners (supercharges Drift Boost bar!)
+        if (spawnDriftZones && currentTargetDriftZones > 0)
+        {
+            Sprite zoneSpr = GetOrCreateDriftZoneSprite();
+            int placedZones = 0;
+            int minSpacing = Mathf.Max(16, count / (currentTargetDriftZones + 1));
+            int lastZoneIdx = -minSpacing;
+
+            for (int i = 8; i < count - 8 && placedZones < currentTargetDriftZones; i++)
+            {
+                if (i - lastZoneIdx < minSpacing) continue;
+
+                Vector2 prevDir = tangents[(i - 2 + count) % count];
+                Vector2 nextDir = tangents[(i + 2) % count];
+                float absTurn = Mathf.Abs(prevDir.x * nextDir.y - prevDir.y * nextDir.x);
+                if (absTurn < 0.24f) continue;
+
+                lastZoneIdx = i;
+                placedZones++;
+
+                float ang = Mathf.Atan2(tangents[i].y, tangents[i].x) * Mathf.Rad2Deg - 90f;
+                GameObject zone = new GameObject($"DriftZone_{placedZones}");
+                zone.transform.SetParent(featuresRoot.transform);
+                zone.transform.position = pts[i];
+                zone.transform.rotation = Quaternion.Euler(0f, 0f, ang);
+
+                var col = zone.AddComponent<BoxCollider2D>();
+                col.isTrigger = true;
+                col.size = new Vector2(halfRoad * 1.85f, 5.2f);
+
+                var sr = CreateSpriteChild(zone.transform, "ZoneVisual", zoneSpr, Vector3.zero,
+                    new Vector3(halfRoad * 1.78f, 4.8f, 1f), new Color(0.961f, 0.769f, 0f, 0.34f), 2);
+
+                var comp = zone.AddComponent<TrackDriftZone>();
+                comp.Initialize(sr);
+            }
+        }
+
+        // 3. Water Puddles on RainStorm tracks (placed slightly off-center so skilled players can dodge or surf!)
+        if (CurrentHazardMode == TrackHazardMode.RainStorm)
+        {
+            Sprite puddleSpr = GetOrCreateWaterPuddleSprite();
+            int targetPuddles = 6;
+            int minSpacing = Mathf.Max(14, count / (targetPuddles + 2));
+            int lastPuddleIdx = -minSpacing;
+            int placedPuddles = 0;
+
+            for (int i = 10; i < count - 10 && placedPuddles < targetPuddles; i++)
+            {
+                if (i - lastPuddleIdx < minSpacing) continue;
+                if (IsNearCheckpoint(i, checkpointIndices, 3)) continue;
+
+                lastPuddleIdx = i;
+                placedPuddles++;
+
+                // Alternate left/right of centerline so there's always a dry racing line around the puddle!
+                float laneSign = (placedPuddles % 2 == 0) ? 1f : -1f;
+                Vector2 offsetPos = (Vector2)pts[i] + normals[i] * (laneSign * halfRoad * 0.34f);
+                float ang = Mathf.Atan2(tangents[i].y, tangents[i].x) * Mathf.Rad2Deg - 90f;
+
+                GameObject puddle = new GameObject($"WaterPuddle_{placedPuddles}");
+                puddle.transform.SetParent(featuresRoot.transform);
+                puddle.transform.position = new Vector3(offsetPos.x, offsetPos.y, 0f);
+                puddle.transform.rotation = Quaternion.Euler(0f, 0f, ang);
+
+                var col = puddle.AddComponent<CircleCollider2D>();
+                col.isTrigger = true;
+                col.radius = 1.45f;
+
+                var sr = CreateSpriteChild(puddle.transform, "PuddleVisual", puddleSpr, Vector3.zero,
+                    new Vector3(3.15f, 2.55f, 1f), new Color(0.28f, 0.76f, 1.0f, 0.52f), 2);
+
+                var comp = puddle.AddComponent<TrackWaterPuddle>();
+                comp.Initialize(sr);
+            }
+        }
+
+        // 4. Pulsing Purple EMP Anomalies on NeonVoid (has guard rails; dodge EMP fields while riding +16% Overdrive speed!)
+        if (CurrentHazardMode == TrackHazardMode.NeonVoid)
+        {
+            Sprite empSpr = GetOrCreateEmpZoneSprite();
+            int targetEmps = 6;
+            int minSpacing = Mathf.Max(14, count / (targetEmps + 2));
+            int lastEmpIdx = -minSpacing;
+            int placedEmps = 0;
+
+            for (int i = 10; i < count - 10 && placedEmps < targetEmps; i++)
+            {
+                if (i - lastEmpIdx < minSpacing) continue;
+                if (IsNearCheckpoint(i, checkpointIndices, 3)) continue;
+
+                lastEmpIdx = i;
+                placedEmps++;
+
+                float laneSign = (placedEmps % 2 == 0) ? 1f : -1f;
+                Vector2 offsetPos = (Vector2)pts[i] + normals[i] * (laneSign * halfRoad * 0.36f);
+
+                GameObject emp = new GameObject($"VoidEmpZone_{placedEmps}");
+                emp.transform.SetParent(featuresRoot.transform);
+                emp.transform.position = new Vector3(offsetPos.x, offsetPos.y, 0f);
+
+                var col = emp.AddComponent<CircleCollider2D>();
+                col.isTrigger = true;
+                col.radius = 1.35f;
+
+                var sr = CreateSpriteChild(emp.transform, "EmpVisual", empSpr, Vector3.zero,
+                    new Vector3(2.8f, 2.8f, 1f), new Color(0.85f, 0.16f, 0.95f, 0.58f), 2);
+
+                var comp = emp.AddComponent<TrackVoidEmpZone>();
+                comp.Initialize(sr);
+            }
+        }
+    }
+
+    void SpawnWeatherParticles(TrackHazardMode mode)
+    {
+        GameObject fxObj = new GameObject($"WeatherFX_{mode}");
+        fxObj.transform.SetParent(trackContainer);
+        fxObj.AddComponent<TrackWeatherFX>();
+
+        var ps = fxObj.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.prewarm = true;
+        main.playOnAwake = true;
+        main.loop = true;
+        main.gravityModifier = 0f;
+
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(44f, 30f, 1f);
+
+        var emission = ps.emission;
+        var vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.space = ParticleSystemSimulationSpace.World;
+
+        var psr = fxObj.GetComponent<ParticleSystemRenderer>();
+        psr.sortingOrder = 12;
+        if (sharedLineMaterial != null)
+            psr.material = sharedLineMaterial;
+
+        if (mode == TrackHazardMode.IceCircuit)
+        {
+            // Gentle falling & drifting snowflakes
+            main.maxParticles = 140;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.2f, 3.8f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.30f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.86f, 0.96f, 1f, 0.62f), new Color(1f, 1f, 1f, 0.85f));
+            emission.rateOverTime = 38f;
+            vel.x = new ParticleSystem.MinMaxCurve(-1.4f, -0.4f);
+            vel.y = new ParticleSystem.MinMaxCurve(-2.4f, -1.2f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+        }
+        else if (mode == TrackHazardMode.LavaAbyss)
+        {
+            // Floating volcanic ash flakes & warm glowing embers
+            main.maxParticles = 130;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.0f, 3.4f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.28f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.55f, 0.48f, 0.46f, 0.55f), new Color(1.0f, 0.52f, 0.08f, 0.85f));
+            emission.rateOverTime = 34f;
+            vel.x = new ParticleSystem.MinMaxCurve(-1.2f, 1.4f);
+            vel.y = new ParticleSystem.MinMaxCurve(0.8f, 2.5f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+        }
+        else if (mode == TrackHazardMode.RainStorm)
+        {
+            // Crisp slanted falling rain streaks
+            main.maxParticles = 240;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.55f, 0.90f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.16f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.55f, 0.82f, 1f, 0.42f), new Color(0.85f, 0.95f, 1f, 0.65f));
+            emission.rateOverTime = 165f;
+            vel.x = new ParticleSystem.MinMaxCurve(-6.5f, -5.0f);
+            vel.y = new ParticleSystem.MinMaxCurve(-22.0f, -17.0f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+            psr.renderMode = ParticleSystemRenderMode.Stretch;
+            psr.lengthScale = 6.5f;
+        }
+        else // NeonVoid
+        {
+            // Rising glowing cyber data sparks
+            main.maxParticles = 110;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.6f, 2.8f);
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.14f, 0.26f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0f, 0.90f, 1f, 0.68f), new Color(1f, 0.22f, 0.58f, 0.75f));
+            emission.rateOverTime = 32f;
+            vel.x = new ParticleSystem.MinMaxCurve(-0.5f, 0.5f);
+            vel.y = new ParticleSystem.MinMaxCurve(1.8f, 3.6f);
+            vel.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+        }
+    }
+
+    Sprite GetOrCreateWaterPuddleSprite()
+    {
+        if (waterPuddleSprite != null) return waterPuddleSprite;
+        const int w = 64, h = 48;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        float cx = (w - 1) * 0.5f;
+        float cy = (h - 1) * 0.5f;
+        for (int x = 0; x < w; x++)
+        {
+            for (int y = 0; y < h; y++)
+            {
+                float nx = (x - cx) / cx;
+                float ny = (y - cy) / cy;
+                float ang = Mathf.Atan2(ny, nx);
+                float wobble = 0.82f + 0.14f * Mathf.Sin(ang * 3f + 0.6f) + 0.08f * Mathf.Cos(ang * 5f);
+                float d = Mathf.Sqrt(nx * nx + ny * ny) / wobble;
+                if (d > 1f)
+                {
+                    tex.SetPixel(x, y, Color.clear);
+                }
+                else
+                {
+                    float rim = d > 0.78f ? 1.0f : 0.65f;
+                    float spec = (nx > -0.35f && nx < 0.25f && ny > 0.15f && ny < 0.55f) ? 0.35f : 0f;
+                    float a = Mathf.Clamp01((1f - Mathf.Pow(d, 3f)) * rim + spec);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+        }
+        tex.Apply();
+        waterPuddleSprite = RegisterSprite(tex, 48f);
+        return waterPuddleSprite;
+    }
+
+    Sprite GetOrCreateEmpZoneSprite()
+    {
+        if (empZoneSprite != null) return empZoneSprite;
+        const int sz = 64;
+        Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        float half = (sz - 1) * 0.5f;
+        for (int x = 0; x < sz; x++)
+        {
+            for (int y = 0; y < sz; y++)
+            {
+                float dx = (x - half) / half;
+                float dy = (y - half) / half;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                if (d > 1f)
+                {
+                    tex.SetPixel(x, y, Color.clear);
+                    continue;
+                }
+                float ang = Mathf.Atan2(dy, dx);
+                bool outerRing = d > 0.78f && d < 0.96f;
+                bool innerRing = d > 0.40f && d < 0.54f;
+                bool spokes = Mathf.Abs(Mathf.Sin(ang * 3f)) < 0.18f && d < 0.85f;
+                float a = outerRing ? 0.95f : (innerRing || spokes ? 0.75f : (1f - d) * 0.35f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        }
+        tex.Apply();
+        empZoneSprite = RegisterSprite(tex, 64f);
+        return empZoneSprite;
+    }
+
+    static bool IsNearCheckpoint(int idx, int[] checkpointIndices, int margin)
+    {
+        if (checkpointIndices == null) return false;
+        for (int i = 0; i < checkpointIndices.Length; i++)
+        {
+            if (Mathf.Abs(idx - checkpointIndices[i]) <= margin)
+                return true;
+        }
+        return false;
     }
 
     // =========================================================================
@@ -1427,6 +2053,172 @@ public class TrackGenerator : MonoBehaviour
         tex.Apply();
         chevronSprite = RegisterSprite(tex, w);
         return chevronSprite;
+    }
+
+    Sprite GetOrCreateBoostPadSprite()
+    {
+        if (boostPadSprite != null) return boostPadSprite;
+        const int w = 48, h = 64;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        float halfW = (w - 1) * 0.5f;
+        for (int x = 0; x < w; x++)
+        {
+            float dx = Mathf.Abs(x - halfW) / halfW; // 0 center -> 1 edge
+            for (int y = 0; y < h; y++)
+            {
+                float ny = y / (float)(h - 1); // 0 bottom -> 1 top (forward direction +Y)
+                bool inFrame = dx < 0.90f && ny > 0.04f && ny < 0.96f;
+                if (!inFrame)
+                {
+                    tex.SetPixel(x, y, Color.clear);
+                    continue;
+                }
+                bool sideRail = dx > 0.80f;
+                float chevPhase = (ny * 3.0f + dx * 0.55f) % 1.0f;
+                bool isChevron = dx < 0.72f && chevPhase > 0.42f && chevPhase < 0.78f;
+
+                if (isChevron)
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, 0.98f));
+                else if (sideRail)
+                    tex.SetPixel(x, y, new Color(0.96f, 0.77f, 0f, 0.85f));
+                else
+                    tex.SetPixel(x, y, new Color(0.08f, 0.24f, 0.36f, 0.42f));
+            }
+        }
+        tex.Apply();
+        boostPadSprite = RegisterSprite(tex, w);
+        return boostPadSprite;
+    }
+
+    Sprite GetOrCreateDriftZoneSprite()
+    {
+        if (driftZoneSprite != null) return driftZoneSprite;
+        const int w = 64, h = 64;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        for (int x = 0; x < w; x++)
+        {
+            float nx = x / (float)(w - 1);
+            float edgeFade = Mathf.Clamp01(Mathf.Min(nx, 1f - nx) * 6f);
+            for (int y = 0; y < h; y++)
+            {
+                float ny = y / (float)(h - 1);
+                float endFade = Mathf.Clamp01(Mathf.Min(ny, 1f - ny) * 5f);
+                float diag = ((nx * 4.5f) + (ny * 4.5f)) % 1.0f;
+                bool stripe = diag < 0.42f;
+                bool border = (nx < 0.08f || nx > 0.92f) && ny > 0.08f && ny < 0.92f;
+                float alpha = border ? 0.85f : (stripe ? 0.52f : 0.14f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha * edgeFade * endFade));
+            }
+        }
+        tex.Apply();
+        driftZoneSprite = RegisterSprite(tex, w);
+        return driftZoneSprite;
+    }
+
+    /// <summary>Shortest perpendicular distance from a world position to the closed track centerline loop.</summary>
+    public float GetDistanceFromCenterline(Vector2 worldPos)
+    {
+        if (CenterPoints == null || CenterPoints.Count < 2) return 0f;
+        int n = CenterPoints.Count;
+        float minSqr = float.MaxValue;
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 a = CenterPoints[i];
+            Vector2 b = CenterPoints[(i + 1) % n];
+            Vector2 ab = b - a;
+            float abSqr = ab.sqrMagnitude;
+            float t = abSqr > 1e-6f ? Mathf.Clamp01(Vector2.Dot(worldPos - a, ab) / abSqr) : 0f;
+            Vector2 closest = a + ab * t;
+            float dSqr = (worldPos - closest).sqrMagnitude;
+            if (dSqr < minSqr) minSqr = dSqr;
+        }
+        return Mathf.Sqrt(minSqr);
+    }
+
+    void CreateHazardSurroundField(Bounds bounds, TrackHazardMode mode)
+    {
+        Sprite fieldSpr = mode == TrackHazardMode.LavaAbyss ? GetOrCreateLavaFieldSprite() : GetOrCreateNeonVoidSprite();
+        if (fieldSpr == null) return;
+
+        GameObject field = new GameObject(mode == TrackHazardMode.LavaAbyss ? "MoltenLavaField" : "NeonVoidField");
+        field.transform.SetParent(trackContainer);
+        field.transform.position = new Vector3(bounds.center.x, bounds.center.y, 0f);
+
+        var sr = field.AddComponent<SpriteRenderer>();
+        sr.sprite = fieldSpr;
+        sr.drawMode = SpriteDrawMode.Tiled;
+        sr.size = new Vector2(Mathf.Max(140f, bounds.size.x + 80f), Mathf.Max(140f, bounds.size.y + 80f));
+        sr.sortingOrder = -4;
+
+        var anim = field.AddComponent<TrackHazardBackdropAnimator>();
+        Color tint = mode == TrackHazardMode.LavaAbyss
+            ? new Color(1.0f, 0.94f, 0.88f, 1f)
+            : new Color(0.92f, 0.88f, 1.0f, 1f);
+        anim.Initialize(sr, null, tint, Vector2.zero, mode == TrackHazardMode.LavaAbyss ? 2.4f : 3.2f);
+    }
+
+    Sprite GetOrCreateLavaFieldSprite()
+    {
+        if (lavaFieldSprite != null) return lavaFieldSprite;
+        const int sz = 128;
+        Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Repeat
+        };
+
+        // Procedural seamless glowing molten lava rivers & dark cooled basalt crust
+        for (int x = 0; x < sz; x++)
+        {
+            float u = (x / (float)sz) * Mathf.PI * 2f;
+            for (int y = 0; y < sz; y++)
+            {
+                float v = (y / (float)sz) * Mathf.PI * 2f;
+                float n1 = Mathf.Sin(u * 2f + Mathf.Cos(v * 2f)) * 0.5f + 0.5f;
+                float n2 = Mathf.Cos(v * 3f - Mathf.Sin(u * 2f + v)) * 0.5f + 0.5f;
+                float n3 = Mathf.Sin((u + v) * 4f) * 0.5f + 0.5f;
+                float heat = Mathf.Clamp01(n1 * 0.50f + n2 * 0.35f + n3 * 0.15f);
+
+                Color c;
+                if (heat > 0.72f)
+                    c = Color.Lerp(new Color(0.98f, 0.38f, 0.02f, 1f), new Color(1.00f, 0.82f, 0.16f, 1f), (heat - 0.72f) / 0.28f);
+                else if (heat > 0.44f)
+                    c = Color.Lerp(new Color(0.45f, 0.08f, 0.02f, 1f), new Color(0.98f, 0.38f, 0.02f, 1f), (heat - 0.44f) / 0.28f);
+                else
+                    c = Color.Lerp(new Color(0.14f, 0.03f, 0.02f, 1f), new Color(0.45f, 0.08f, 0.02f, 1f), heat / 0.44f);
+                tex.SetPixel(x, y, c);
+            }
+        }
+        tex.Apply();
+        lavaFieldSprite = RegisterSprite(tex, 10f);
+        return lavaFieldSprite;
+    }
+
+    Sprite GetOrCreateNeonVoidSprite()
+    {
+        if (neonVoidSprite != null) return neonVoidSprite;
+        const int sz = 128;
+        Texture2D tex = new Texture2D(sz, sz, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Repeat
+        };
+
+        for (int x = 0; x < sz; x++)
+        {
+            for (int y = 0; y < sz; y++)
+            {
+                bool major = (x < 3 || y < 3);
+                bool minor = ((x % 32) == 0 || (y % 32) == 0);
+                Color bg = new Color(0.035f, 0.020f, 0.085f, 1f);
+                if (major) tex.SetPixel(x, y, new Color(0.92f, 0.16f, 0.58f, 0.42f));
+                else if (minor) tex.SetPixel(x, y, new Color(0.0f, 0.85f, 1.0f, 0.20f));
+                else tex.SetPixel(x, y, bg);
+            }
+        }
+        tex.Apply();
+        neonVoidSprite = RegisterSprite(tex, 12f);
+        return neonVoidSprite;
     }
 
     Sprite GetOrCreateGlowSprite()

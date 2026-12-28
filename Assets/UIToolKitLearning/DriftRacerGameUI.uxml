@@ -147,6 +147,17 @@
                 <ui:Label name="split-delta-label" text="-0.120s" class="split-delta" picking-mode="Ignore" />
             </ui:VisualElement>
 
+            <!-- Hazard Mode Warning & Lava Wipeout Banner -->
+            <ui:VisualElement name="hazard-banner" class="hazard-banner" picking-mode="Ignore">
+                <ui:Label name="hazard-banner-label" text="LAVA CIRCUIT · NO GUARD RAILS!" class="hazard-banner-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+
+            <!-- Translucent Mobile Touch Steer Hint (fades out once player steers) -->
+            <ui:VisualElement name="touch-steer-hint" class="touch-steer-hint" picking-mode="Ignore">
+                <ui:Label text="◀ HOLD LEFT TO STEER" class="touch-hint-pill" picking-mode="Ignore" />
+                <ui:Label text="HOLD RIGHT TO STEER ▶" class="touch-hint-pill" picking-mode="Ignore" />
+            </ui:VisualElement>
+
             <!-- Guided Tutorial Prompt Banner (Tutorial Level only) -->
             <ui:VisualElement name="tutorial-banner" class="tutorial-banner" picking-mode="Ignore">
                 <ui:VisualElement class="tutorial-card">

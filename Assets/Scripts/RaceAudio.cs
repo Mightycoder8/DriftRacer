@@ -36,6 +36,8 @@ public class RaceAudio : MonoBehaviour
     public AudioClip lapCompleteClip;
     public AudioClip finalLapClip;
     public AudioClip crowdCheerClip;
+    public AudioClip crowdBooClip;
+    public AudioClip waterSplashClip;
 
     private AudioSource sfxSource;
     private AudioSource engineSource;
@@ -55,6 +57,8 @@ public class RaceAudio : MonoBehaviour
     private AudioClip genLap;
     private AudioClip genFinalLap;
     private AudioClip genCrowdCheer;
+    private AudioClip genCrowdBoo;
+    private AudioClip genWaterSplash;
     private AudioClip genEngine;
     private AudioClip genDrift;
     private AudioClip genMusicBase;
@@ -62,6 +66,8 @@ public class RaceAudio : MonoBehaviour
 
     private float lastWallBumpTime;
     private float lastCheerTime;
+    private float lastBooTime;
+    private float lastSplashTime;
     private MusicState currentMusicState = MusicState.Home;
     private float targetSpeedRatio;
     private bool targetSliding;
@@ -113,6 +119,8 @@ public class RaceAudio : MonoBehaviour
         if (lapCompleteClip == null) lapCompleteClip = genLap = CreateArpeggio("LapComplete", new[] { 587.33f, 739.99f, 880f }, 0.065f, 0.16f, 0.36f);
         if (finalLapClip == null) finalLapClip = genFinalLap = CreateArpeggio("FinalLap", new[] { 659.25f, 783.99f, 987.77f, 1318.5f }, 0.06f, 0.20f, 0.44f);
         if (crowdCheerClip == null) crowdCheerClip = genCrowdCheer = CreateCrowdCheerSwell("CrowdCheer", 1.15f, 0.28f);
+        if (crowdBooClip == null) crowdBooClip = genCrowdBoo = CreateCrowdBooGroan("CrowdBoo", 0.95f, 0.30f);
+        if (waterSplashClip == null) waterSplashClip = genWaterSplash = CreateWaterSplashSfx("WaterSplash", 0.34f, 0.36f);
 
         genEngine = CreateEngineLoop("EngineLoop", 85f, 1.0f);
         genDrift = CreateNoiseLoop("DriftLoop", 1.0f);
@@ -167,7 +175,8 @@ public class RaceAudio : MonoBehaviour
                 if (targetFinalLap) driveGain += 0.18f;
                 driveGain = Mathf.Clamp01(driveGain);
 
-                targetPitch = 1.0f + (targetFinalLap ? 0.03f : 0f) + (targetBoosting ? 0.035f : 0f);
+                bool inSlowMoFocus = Time.timeScale > 0.1f && Time.timeScale < 0.96f;
+                targetPitch = 1.0f + (targetFinalLap ? 0.03f : 0f) + (targetBoosting ? 0.04f : 0f) - (inSlowMoFocus ? 0.06f : 0f);
                 break;
 
             case MusicState.Paused:
@@ -207,6 +216,8 @@ public class RaceAudio : MonoBehaviour
         DestroyClip(genLap);
         DestroyClip(genFinalLap);
         DestroyClip(genCrowdCheer);
+        DestroyClip(genCrowdBoo);
+        DestroyClip(genWaterSplash);
         DestroyClip(genEngine);
         DestroyClip(genDrift);
         DestroyClip(genMusicBase);
@@ -242,6 +253,20 @@ public class RaceAudio : MonoBehaviour
         if (Time.unscaledTime - lastCheerTime < 0.75f) return;
         lastCheerTime = Time.unscaledTime;
         PlayOneShot(crowdCheerClip, Mathf.Clamp(intensity, 0.3f, 1.0f));
+    }
+
+    public void PlayCrowdBoo(float intensity = 0.85f)
+    {
+        if (Time.unscaledTime - lastBooTime < 1.35f) return;
+        lastBooTime = Time.unscaledTime;
+        PlayOneShot(crowdBooClip, Mathf.Clamp(intensity, 0.35f, 1.0f));
+    }
+
+    public void PlayWaterSplash()
+    {
+        if (Time.unscaledTime - lastSplashTime < 0.28f) return;
+        lastSplashTime = Time.unscaledTime;
+        PlayOneShot(waterSplashClip, 0.85f);
     }
 
     public void PlayWallBump(float intensity)
@@ -580,6 +605,45 @@ public class RaceAudio : MonoBehaviour
             data[i] = Mathf.Clamp(sample, -0.95f, 0.95f);
         }
         return BuildClip(name, data);
+    }
+
+    AudioClip CreateCrowdBooGroan(string clipName, float duration, float amplitude)
+    {
+        int samples = Mathf.Max(1, Mathf.RoundToInt(SampleRate * duration));
+        float[] data = new float[samples];
+        var rng = new System.Random(6143);
+        float lp = 0f;
+        for (int i = 0; i < samples; i++)
+        {
+            float t = i / (float)SampleRate;
+            float u = i / (float)samples;
+            float env = Mathf.Sin(Mathf.PI * Mathf.Pow(u, 0.75f));
+            float f1 = Mathf.Lerp(210f, 138f, u);
+            float f2 = Mathf.Lerp(315f, 208f, u);
+            float vocal = Mathf.Sin(2f * Mathf.PI * f1 * t) * 0.55f + Mathf.Sin(2f * Mathf.PI * f2 * t) * 0.30f;
+            float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp = lp * 0.92f + noise * 0.08f;
+            data[i] = Mathf.Clamp((vocal * 0.60f + lp * 1.15f) * env * amplitude, -0.95f, 0.95f);
+        }
+        return BuildClip(clipName, data);
+    }
+
+    AudioClip CreateWaterSplashSfx(string clipName, float duration, float amplitude)
+    {
+        int samples = Mathf.Max(1, Mathf.RoundToInt(SampleRate * duration));
+        float[] data = new float[samples];
+        var rng = new System.Random(8831);
+        float lp = 0f;
+        for (int i = 0; i < samples; i++)
+        {
+            float u = i / (float)samples;
+            float env = Mathf.Pow(1f - u, 1.6f) * Mathf.Clamp01(u * 18f);
+            float n = (float)(rng.NextDouble() * 2.0 - 1.0);
+            lp = lp * 0.65f + n * 0.35f;
+            float spray = (n - lp) * 0.75f + lp * 0.55f;
+            data[i] = Mathf.Clamp(spray * env * amplitude, -0.95f, 0.95f);
+        }
+        return BuildClip(clipName, data);
     }
 
     float Envelope(int index, int total, float attackSec, float releaseSec)

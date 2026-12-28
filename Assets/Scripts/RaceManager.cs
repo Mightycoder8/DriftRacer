@@ -42,6 +42,7 @@ public class RaceManager : MonoBehaviour
     private bool raceActive;
     private bool isPaused;
     private bool raceFinished;
+    private bool hazardWipeoutInProgress;
     private bool lastRunEarnedGold;
     private bool wasBoostingLastFrame;
     private bool hasActiveChallenge;
@@ -72,9 +73,10 @@ public class RaceManager : MonoBehaviour
     public event System.Action<RaceFinishSummary> RaceCompleted;
 
     public bool IsRaceActive => raceActive;
+    public bool IsPaused => isPaused;
     public bool HasActiveChallenge => hasActiveChallenge;
     public bool IsTutorialActive => isTutorialActive;
-    public bool IsTutorialCompleted => PlayerPrefs.GetInt(TutorialDoneKey, 0) == 1;
+    public bool IsTutorialCompleted => GameSaveManager.TutorialCompleted;
     public float ChallengeTargetTime => challengeTargetTime;
     public float LastFinishedTime => elapsedTime;
 
@@ -109,6 +111,12 @@ public class RaceManager : MonoBehaviour
         if (carTriggerRelay != null)
             carTriggerRelay.TriggerEntered += HandleCarTriggerEnter;
 
+        if (carController != null)
+            carController.HardCrashOccurred += HandleHardCrash;
+
+        if (arcadeJuice != null)
+            arcadeJuice.NiceDriftCompleted += HandleNiceDrift;
+
         if (hud != null)
         {
             hud.PauseClicked += TogglePause;
@@ -123,6 +131,12 @@ public class RaceManager : MonoBehaviour
         if (carTriggerRelay != null)
             carTriggerRelay.TriggerEntered -= HandleCarTriggerEnter;
 
+        if (carController != null)
+            carController.HardCrashOccurred -= HandleHardCrash;
+
+        if (arcadeJuice != null)
+            arcadeJuice.NiceDriftCompleted -= HandleNiceDrift;
+
         if (hud != null)
         {
             hud.PauseClicked -= TogglePause;
@@ -132,6 +146,7 @@ public class RaceManager : MonoBehaviour
         }
 
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
     }
 
     void Start()
@@ -170,30 +185,27 @@ public class RaceManager : MonoBehaviour
         if (trackGenerator == null)
         {
             currentTrackBest = float.MaxValue;
+            bestSplits = null;
             return;
         }
 
-        string key = $"{BestTimeKeyPrefix}{GetProgressKeySuffix()}";
-        currentTrackBest = PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key, float.MaxValue) : float.MaxValue;
+        string suffix = GetProgressKeySuffix();
+        currentTrackBest = GameSaveManager.LoadBestTime(suffix);
+        bestSplits = GameSaveManager.LoadBestSplits(suffix);
+
+        if (ghostRunner != null && !isTutorialActive)
+            ghostRunner.SetBestGhost(GameSaveManager.LoadBestGhost(suffix));
     }
 
-    void SaveTrackProgress(float bestTime, int medalTier)
+    void SaveTrackProgress(float bestTime, int medalTier, bool saveGhost)
     {
         if (trackGenerator == null) return;
 
         string suffix = GetProgressKeySuffix();
-        string timeKey = $"{BestTimeKeyPrefix}{suffix}";
-        string medalKey = $"{BestMedalKeyPrefix}{suffix}";
+        GameSaveManager.SaveTrackResult(suffix, bestTime, medalTier, bestSplits);
 
-        float savedBest = PlayerPrefs.HasKey(timeKey) ? PlayerPrefs.GetFloat(timeKey, float.MaxValue) : float.MaxValue;
-        if (bestTime < savedBest)
-            PlayerPrefs.SetFloat(timeKey, bestTime);
-
-        int savedMedal = PlayerPrefs.GetInt(medalKey, 0);
-        if (medalTier > savedMedal)
-            PlayerPrefs.SetInt(medalKey, medalTier);
-
-        PlayerPrefs.Save();
+        if (saveGhost && ghostRunner != null)
+            GameSaveManager.SaveBestGhost(suffix, ghostRunner.GetLastFinishedRecordingCopy());
     }
 
     /// <summary>Stops race, audio, ghost, juice, and car cleanly when on or returning to Home.</summary>
@@ -201,10 +213,12 @@ public class RaceManager : MonoBehaviour
     {
         StopAllCoroutines();
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
 
         raceActive = false;
         isPaused = false;
         raceFinished = false;
+        hazardWipeoutInProgress = false;
         lastRunEarnedGold = false;
         isTutorialActive = false;
         tutorialStep = 0;
@@ -257,11 +271,32 @@ public class RaceManager : MonoBehaviour
         isTutorialActive = false;
         if (trackGenerator != null)
         {
-            if (trackGenerator.IsCustomTrack || trackGenerator.IsTutorialTrack)
-                trackGenerator.GenerateNewLevel(trackGenerator.currentLevel);
+            int savedLevel = GameSaveManager.CurrentLevel;
+            if (trackGenerator.IsCustomTrack || trackGenerator.IsTutorialTrack || trackGenerator.currentLevel != savedLevel)
+                trackGenerator.GenerateNewLevel(savedLevel);
             else
                 trackGenerator.RebuildCurrentLevel();
         }
+
+        LoadTrackProgress();
+        StartRace();
+    }
+
+    /// <summary>Launches directly into any chosen campaign level (used by Level Select).</summary>
+    public void StartSpecificLevel(int levelIndex)
+    {
+        ClearPreviewCamera(true);
+        hasActiveChallenge = false;
+        challengeTargetTime = 0f;
+        isTutorialActive = false;
+        bestSplits = null;
+        if (ghostRunner != null)
+        {
+            ghostRunner.ClearGhost();
+            ghostRunner.ClearChallengeGhost();
+        }
+        if (trackGenerator != null)
+            trackGenerator.GenerateNewLevel(Mathf.Max(0, levelIndex));
 
         LoadTrackProgress();
         StartRace();
@@ -290,11 +325,11 @@ public class RaceManager : MonoBehaviour
         StartRace();
     }
 
+
     /// <summary>Skips the tutorial, marks it complete, and jumps straight to Level 1.</summary>
     public void SkipTutorial()
     {
-        PlayerPrefs.SetInt(TutorialDoneKey, 1);
-        PlayerPrefs.Save();
+        GameSaveManager.TutorialCompleted = true;
 
         isTutorialActive = false;
         tutorialStep = 0;
@@ -305,17 +340,19 @@ public class RaceManager : MonoBehaviour
             raceAudio.PlayUiClick();
 
         if (trackGenerator != null)
-            trackGenerator.GenerateNewLevel(0);
+            trackGenerator.GenerateNewLevel(GameSaveManager.CurrentLevel);
 
         LoadTrackProgress();
         StartRace();
     }
+
 
     /// <summary>Generates a deterministic Compete circuit and frames the full track for live preview.</summary>
     public void PreviewCustomTrack(int seed, int laps, int checkpoints)
     {
         StopAllCoroutines();
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
         raceActive = false;
         raceFinished = false;
         isPaused = false;
@@ -347,6 +384,7 @@ public class RaceManager : MonoBehaviour
         StartRace();
     }
 
+
     /// <summary>Exits Compete preview and restores normal campaign track & car camera.</summary>
     public void ExitCompetePreview()
     {
@@ -370,6 +408,7 @@ public class RaceManager : MonoBehaviour
 
         StopAllCoroutines();
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
         raceActive = false;
         raceFinished = false;
         isPaused = false;
@@ -446,6 +485,7 @@ public class RaceManager : MonoBehaviour
     {
         StopAllCoroutines();
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
 
         LoadTrackProgress();
 
@@ -460,6 +500,7 @@ public class RaceManager : MonoBehaviour
         raceActive = false;
         isPaused = false;
         raceFinished = false;
+        hazardWipeoutInProgress = false;
         lastRunEarnedGold = false;
         wasBoostingLastFrame = false;
         passedCheckpoints.Clear();
@@ -504,6 +545,7 @@ public class RaceManager : MonoBehaviour
         {
             gameUI.ShowRaceHUD();
             gameUI.SetRaceActiveHUD(false);
+            gameUI.HideHazardBanner();
             gameUI.SetSpeedAndBoost(0f, GetMaxDisplayKph(), 0f, false, false);
             gameUI.UpdateHUD(GetTopLeftStatusString(), GetBestString(), FormatTime(0f));
             if (isTutorialActive)
@@ -515,6 +557,33 @@ public class RaceManager : MonoBehaviour
             else
             {
                 gameUI.HideTutorialPrompt();
+                if (trackGenerator != null && trackGenerator.CurrentHazardMode != TrackGenerator.TrackHazardMode.GuardRails)
+                {
+                    var mode = trackGenerator.CurrentHazardMode;
+                    string msg;
+                    int styleIdx;
+                    if (mode == TrackGenerator.TrackHazardMode.LavaAbyss)
+                    {
+                        msg = "LAVA CIRCUIT · NO GUARD RAILS — DON'T DRIFT OFF!";
+                        styleIdx = 0;
+                    }
+                    else if (mode == TrackGenerator.TrackHazardMode.IceCircuit)
+                    {
+                        msg = "ICE CIRCUIT · SLIPPERY GLACIER — LONG DRIFTS!";
+                        styleIdx = 1;
+                    }
+                    else if (mode == TrackGenerator.TrackHazardMode.RainStorm)
+                    {
+                        msg = "RAIN STORM · WATCH OUT FOR WATER PUDDLES!";
+                        styleIdx = 1;
+                    }
+                    else
+                    {
+                        msg = "CYBER OVERDRIVE · +16% HYPER SPEED — DODGE PURPLE EMP ZONES!";
+                        styleIdx = 2;
+                    }
+                    gameUI.ShowHazardBanner(msg, styleIdx);
+                }
             }
         }
 
@@ -572,7 +641,11 @@ public class RaceManager : MonoBehaviour
 
         yield return new WaitForSeconds(goBannerTime);
         if (hud != null) hud.HideStartLights();
-        if (gameUI != null) gameUI.HideCountdown();
+        if (gameUI != null)
+        {
+            gameUI.HideCountdown();
+            gameUI.HideHazardBanner();
+        }
     }
 
     void Update()
@@ -610,7 +683,10 @@ public class RaceManager : MonoBehaviour
         float speedKph = carController != null ? carController.CurrentSpeed * unitsToKph : 0f;
         if (speedKph > topSpeedKph) topSpeedKph = speedKph;
         if (carController != null && carController.IsSliding)
-            driftScore += carController.CurrentSidewaysSpeed * Time.deltaTime * 185f;
+        {
+            float zoneMult = carController.InDriftZone ? 1.5f : 1f;
+            driftScore += carController.CurrentSidewaysSpeed * Time.deltaTime * 185f * zoneMult;
+        }
         float maxKph = GetMaxDisplayKph();
         float boostFill = 0f;
         bool isBoosting = false;
@@ -638,6 +714,18 @@ public class RaceManager : MonoBehaviour
 
         if (isTutorialActive)
             UpdateTutorialGuidance(boostFill, isBoosting);
+
+        // Rail-less Hazard Check (Lava Abyss & Neon Void): drifting off the asphalt triggers instant burn/wipeout + restart!
+        if (!hazardWipeoutInProgress && trackGenerator != null && !trackGenerator.HasGuardRails && carController != null)
+        {
+            float distFromCenter = trackGenerator.GetDistanceFromCenterline(carController.transform.position);
+            float fallThreshold = trackGenerator.ActiveHalfRoadWidth + 0.62f;
+            if (distFromCenter > fallThreshold)
+            {
+                StartCoroutine(HazardWipeoutAndRestartRoutine());
+                return;
+            }
+        }
 
         UpdateStuckRecovery();
 
@@ -708,8 +796,8 @@ public class RaceManager : MonoBehaviour
                 break;
             case 1:
                 gameUI.ShowTutorialPrompt(
-                    "TUTORIAL 2/3 · DRIFT BAR",
-                    "HOLD A TURN TO SLIDE & FILL THE YELLOW DRIFT BAR TO 100%"
+                    "TUTORIAL 2/3 · SMOOTH DRIFT",
+                    "HOLD A TURN (OR SPACE/SHIFT) IN YELLOW ZONES — SLOW-MO HELPS YOU NAIL THE APEX!"
                 );
                 break;
             default:
@@ -762,6 +850,67 @@ public class RaceManager : MonoBehaviour
             if (gameUI != null) gameUI.SetStuckPrompt(false, 0f);
             RestartLevel();
         }
+    }
+
+    IEnumerator HazardWipeoutAndRestartRoutine()
+    {
+        hazardWipeoutInProgress = true;
+        raceActive = false;
+        Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
+
+        bool isLava = trackGenerator != null && trackGenerator.CurrentHazardMode == TrackGenerator.TrackHazardMode.LavaAbyss;
+        Color splashCol = isLava ? new Color(1.0f, 0.35f, 0.04f, 1f) : new Color(1.0f, 0.22f, 0.62f, 1f);
+
+        if (carController != null)
+            carController.EmitHazardSplash(splashCol);
+
+        StopCarImmediate();
+
+        if (arcadeJuice != null)
+            arcadeJuice.ResetJuice();
+
+        if (ghostRunner != null)
+            ghostRunner.CancelRun();
+
+        if (raceAudio != null)
+        {
+            raceAudio.StopLoopsImmediate();
+            raceAudio.PlayWallBump(1.25f);
+            raceAudio.PlayCrowdBoo(0.95f);
+        }
+
+        if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+            trackGenerator.ActiveCrowd.TriggerBoo(1.25f);
+
+        if (gameUI != null)
+        {
+            string msg = isLava ? "FELL IN LAVA! RESTARTING..." : "FELL OFF TRACK! RESTARTING...";
+            gameUI.ShowHazardBanner(msg, isLava ? 0 : 2);
+        }
+
+        yield return new WaitForSecondsRealtime(0.85f);
+
+        hazardWipeoutInProgress = false;
+        RestartLevel();
+    }
+
+    void HandleNiceDrift()
+    {
+        if (!raceActive || isPaused) return;
+        if (raceAudio != null)
+            raceAudio.PlayCrowdCheer(0.68f);
+        if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+            trackGenerator.ActiveCrowd.TriggerCheer(0.90f);
+    }
+
+    void HandleHardCrash(float impact)
+    {
+        if (!raceActive || isPaused) return;
+        if (raceAudio != null)
+            raceAudio.PlayCrowdBoo(0.85f);
+        if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+            trackGenerator.ActiveCrowd.TriggerBoo(1.0f);
     }
 
     void HandleCarTriggerEnter(Collider2D other)
@@ -863,20 +1012,25 @@ public class RaceManager : MonoBehaviour
         raceActive = false;
         raceFinished = true;
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
 
         if (ghostRunner != null)
             ghostRunner.StopRun(isNewBest, elapsedTime, previousBest);
 
+        bool beatGoldGhost = trackGenerator != null && elapsedTime <= trackGenerator.GoldTime;
+        bool beatRivalGhost = hasActiveChallenge && challengeTargetTime > 0.01f && elapsedTime <= challengeTargetTime;
+        bool beatGhost = isNewBest || beatGoldGhost || beatRivalGhost;
+
         if (raceAudio != null)
         {
             raceAudio.StopLoopsImmediate();
-            raceAudio.PlayFinish(isNewBest);
-            raceAudio.PlayCrowdCheer(isNewBest ? 1.0f : 0.78f);
+            raceAudio.PlayFinish(beatGhost);
+            raceAudio.PlayCrowdCheer(beatGhost ? 1.0f : 0.65f);
             raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Finished);
         }
 
         if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
-            trackGenerator.ActiveCrowd.TriggerCheer(isNewBest ? 1.8f : 1.35f);
+            trackGenerator.ActiveCrowd.TriggerCheer(beatGhost ? 1.8f : 1.1f);
 
         if (isNewBest)
         {
@@ -896,7 +1050,10 @@ public class RaceManager : MonoBehaviour
         lastRunEarnedGold = earnedGold;
 
         int medalTier = earnedGold ? 3 : earnedSilver ? 2 : earnedBronze ? 1 : 0;
-        SaveTrackProgress(currentTrackBest, medalTier);
+        SaveTrackProgress(currentTrackBest, medalTier, isNewBest && !isTutorialActive);
+
+        if (!isTutorialActive && trackGenerator != null && !trackGenerator.IsCustomTrack)
+            GameSaveManager.HighestUnlockedLevel = trackGenerator.currentLevel + 1;
 
         UpdateTargetUI();
 
@@ -926,8 +1083,7 @@ public class RaceManager : MonoBehaviour
 
         if (isTutorialActive)
         {
-            PlayerPrefs.SetInt(TutorialDoneKey, 1);
-            PlayerPrefs.Save();
+            GameSaveManager.TutorialCompleted = true;
             if (gameUI != null)
                 gameUI.HideTutorialPrompt();
         }
@@ -1053,6 +1209,7 @@ public class RaceManager : MonoBehaviour
     {
         isPaused = false;
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
         if (raceAudio != null) raceAudio.PlayUiClick();
         if (hud != null)
             hud.ShowPause(false, string.Empty);
@@ -1063,6 +1220,7 @@ public class RaceManager : MonoBehaviour
     public void RestartLevel()
     {
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
         if (raceAudio != null) raceAudio.PlayUiClick();
         if (trackGenerator != null)
             trackGenerator.RebuildCurrentLevel();
@@ -1072,6 +1230,7 @@ public class RaceManager : MonoBehaviour
     public void NextLevel()
     {
         Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
         if (raceAudio != null) raceAudio.PlayUiClick();
         bestSplits = null;
         hasActiveChallenge = false;
@@ -1087,7 +1246,7 @@ public class RaceManager : MonoBehaviour
             if (isTutorialActive)
             {
                 isTutorialActive = false;
-                trackGenerator.GenerateNewLevel(0);
+                trackGenerator.GenerateNewLevel(GameSaveManager.CurrentLevel);
             }
             else if (trackGenerator.IsCustomTrack)
             {
@@ -1104,6 +1263,7 @@ public class RaceManager : MonoBehaviour
         LoadTrackProgress();
         StartRace();
     }
+
 
     void UpdateTargetUI()
     {

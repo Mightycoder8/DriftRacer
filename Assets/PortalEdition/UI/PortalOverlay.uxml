@@ -10,6 +10,10 @@
                 <ui:Label text="COINS" class="coin-unit" picking-mode="Ignore" />
             </ui:VisualElement>
 
+            <ui:Button name="open-levels-btn" class="portal-bar-btn">
+                <ui:Label text="LEVELS" class="portal-bar-btn-label" picking-mode="Ignore" />
+            </ui:Button>
+
             <ui:Button name="open-garage-btn" class="portal-bar-btn portal-bar-btn--gold">
                 <ui:Label text="GARAGE &amp; THEMES" class="portal-bar-btn-label" picking-mode="Ignore" />
             </ui:Button>
@@ -72,6 +76,23 @@
 
                 <ui:ScrollView name="shop-list-scroll" class="shop-scroll">
                     <ui:VisualElement name="shop-items-container" class="shop-items-grid" />
+                </ui:ScrollView>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- LEVEL SELECT MODAL -->
+        <ui:VisualElement name="levels-backdrop" class="portal-backdrop">
+            <ui:VisualElement class="portal-modal levels-modal">
+                <ui:VisualElement class="modal-header-row">
+                    <ui:VisualElement picking-mode="Ignore">
+                        <ui:Label text="CIRCUIT SELECT" class="portal-modal-title" picking-mode="Ignore" />
+                        <ui:Label text="REPLAY ANY UNLOCKED CIRCUIT · CHASE GOLD &amp; FARM COINS" class="portal-modal-sub" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Button name="levels-close-btn" text="X" class="close-x-btn" />
+                </ui:VisualElement>
+
+                <ui:ScrollView name="levels-list-scroll" class="shop-scroll">
+                    <ui:VisualElement name="levels-items-container" class="shop-items-grid" />
                 </ui:ScrollView>
             </ui:VisualElement>
         </ui:VisualElement>

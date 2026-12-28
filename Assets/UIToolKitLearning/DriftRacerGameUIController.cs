@@ -97,6 +97,8 @@ public class DriftRacerGameUIController : MonoBehaviour
     private VisualElement finishCard;
     private VisualElement shareLinkRow;
     private VisualElement tutorialBanner;
+    private VisualElement hazardBanner;
+    private VisualElement touchSteerHint;
     private VisualElement splashOverlay;
     private VisualElement blackWipe;
     private VisualElement soundIconEl;
@@ -107,6 +109,8 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Image splashLogoImage;
 
     private Label titleLabel;
+    private Label playLabel;
+    private Label hazardBannerLabel;
     private Label tutorialStepLabel;
     private Label tutorialHintLabel;
     private Label homeChallengeLabel;
@@ -180,6 +184,9 @@ public class DriftRacerGameUIController : MonoBehaviour
     private bool pendingDirectChallengeLaunch;
     private int lastLayoutWidth;
     private int lastLayoutHeight;
+    private Rect lastSafeArea;
+    private bool isTutorialBannerActive;
+    private float touchHintTimer;
     private static bool hasShownSplashThisSession;
     private readonly List<SmokePuff> activeSmoke = new List<SmokePuff>();
 
@@ -198,7 +205,8 @@ public class DriftRacerGameUIController : MonoBehaviour
         ApplyAssets();
         BindEvents();
 
-        isMuted = AudioListener.volume <= 0.001f;
+        isMuted = GameSaveManager.AudioMuted;
+        AudioListener.volume = isMuted ? 0f : 1f;
         RefreshSoundUI();
         UpdateResponsiveLayout(force: true);
         ShowHome();
@@ -257,47 +265,75 @@ public class DriftRacerGameUIController : MonoBehaviour
 
     void Update()
     {
-        if (Screen.width != lastLayoutWidth || Screen.height != lastLayoutHeight)
+        if (Screen.width != lastLayoutWidth || Screen.height != lastLayoutHeight || Screen.safeArea != lastSafeArea)
             UpdateResponsiveLayout(force: false);
 
         if (splashRoutine != null && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape)))
             skipSplashRequested = true;
+
+        // Auto-fade mobile touch steering hint once player steers or after timeout
+        if (touchHintTimer > 0f && touchSteerHint != null)
+        {
+            touchHintTimer -= Time.unscaledDeltaTime;
+            bool playerSteered = Input.touchCount > 0 || Mathf.Abs(Input.GetAxisRaw("Horizontal")) > 0.1f;
+            if (playerSteered) touchHintTimer = Mathf.Min(touchHintTimer, 0.35f);
+            if (touchHintTimer <= 0f)
+                touchSteerHint.style.display = DisplayStyle.None;
+        }
     }
 
     void UpdateResponsiveLayout(bool force)
     {
-        if (!force && Screen.width == lastLayoutWidth && Screen.height == lastLayoutHeight)
+        Rect safe = Screen.safeArea;
+        if (!force && Screen.width == lastLayoutWidth && Screen.height == lastLayoutHeight && safe == lastSafeArea)
             return;
 
         lastLayoutWidth = Screen.width;
         lastLayoutHeight = Screen.height;
+        lastSafeArea = safe;
 
-        float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : (16f / 9f);
-        bool isPortrait = aspect < 1.15f;
-        bool isCompact = !isPortrait && aspect < 1.52f;
+        float screenW = Mathf.Max(1f, Screen.width);
+        float screenH = Mathf.Max(1f, Screen.height);
+        float aspect = screenW / screenH;
+        bool isPortrait = aspect < 1.10f;
+        bool isTallPortrait = isPortrait && aspect < 0.56f;
+        bool isCompact = !isPortrait && aspect < 1.55f;
+        bool isUltrawide = !isPortrait && aspect > 1.95f;
+
+        Vector2Int refRes = isPortrait ? new Vector2Int(1080, 1920) : new Vector2Int(1920, 1080);
+        float matchVal = isPortrait ? 0.0f : (aspect >= 1.77f ? 1.0f : 0.0f);
 
         if (uiDocument != null && uiDocument.panelSettings != null)
         {
             uiDocument.panelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
-            if (isPortrait)
-            {
-                uiDocument.panelSettings.referenceResolution = new Vector2Int(1080, 1920);
-                uiDocument.panelSettings.match = 0.0f; // Fit 1080 width cleanly on any portrait phone
-            }
-            else
-            {
-                uiDocument.panelSettings.referenceResolution = new Vector2Int(1920, 1080);
-                uiDocument.panelSettings.match = aspect >= 1.77f ? 1.0f : 0.0f;
-            }
+            uiDocument.panelSettings.referenceResolution = refRes;
+            uiDocument.panelSettings.match = matchVal;
         }
 
         if (screenRoot != null)
         {
             screenRoot.EnableInClassList("layout-portrait", isPortrait);
+            screenRoot.EnableInClassList("layout-tall-portrait", isTallPortrait);
             screenRoot.EnableInClassList("layout-compact", isCompact);
+            screenRoot.EnableInClassList("layout-ultrawide", isUltrawide);
         }
 
-        // On portrait phones hide the 16:9 stretched background plate so crisp racing yellow shines cleanly
+        // Convert physical Screen.safeArea insets into logical panel coordinates (protects against phone notches & home bars)
+        float panelScale = matchVal < 0.5f ? (refRes.x / screenW) : (refRes.y / screenH);
+        float insetLeft = Mathf.Clamp(safe.xMin * panelScale, 0f, 160f);
+        float insetRight = Mathf.Clamp((screenW - safe.xMax) * panelScale, 0f, 160f);
+        float insetBottom = Mathf.Clamp(safe.yMin * panelScale, 0f, 140f);
+        float insetTop = Mathf.Clamp((screenH - safe.yMax) * panelScale, 0f, 140f);
+
+        if (hudLayer != null)
+        {
+            hudLayer.style.paddingLeft = new Length(insetLeft, LengthUnit.Pixel);
+            hudLayer.style.paddingRight = new Length(insetRight, LengthUnit.Pixel);
+            hudLayer.style.paddingTop = new Length(insetTop, LengthUnit.Pixel);
+            hudLayer.style.paddingBottom = new Length(insetBottom, LengthUnit.Pixel);
+        }
+
+        // On portrait or narrow 4:3 screens hide the 16:9 stretched background plate if portrait so yellow stays crisp
         if (bgLayer != null)
         {
             if (isPortrait)
@@ -328,7 +364,13 @@ public class DriftRacerGameUIController : MonoBehaviour
 
     void EnsureFullScreenVisibility()
     {
-        root.style.flexGrow = 1;
+        // Use Position.Absolute full-stretch so multiple UIDocuments sharing one PanelSettings
+        // overlay 100% full-screen instead of splitting the viewport 50/50 vertically!
+        root.style.position = Position.Absolute;
+        root.style.left = 0;
+        root.style.top = 0;
+        root.style.right = 0;
+        root.style.bottom = 0;
         root.style.width = Length.Percent(100);
         root.style.height = Length.Percent(100);
         root.pickingMode = PickingMode.Ignore;
@@ -368,6 +410,8 @@ public class DriftRacerGameUIController : MonoBehaviour
         finishCard = root.Q<VisualElement>("finish-card");
         shareLinkRow = root.Q<VisualElement>("share-link-row");
         tutorialBanner = root.Q<VisualElement>("tutorial-banner");
+        hazardBanner = root.Q<VisualElement>("hazard-banner");
+        touchSteerHint = root.Q<VisualElement>("touch-steer-hint");
         splashOverlay = root.Q<VisualElement>("splash-overlay");
         blackWipe = root.Q<VisualElement>("black-wipe");
 
@@ -380,6 +424,8 @@ public class DriftRacerGameUIController : MonoBehaviour
         exitIconEl = root.Q<VisualElement>("exit-icon");
 
         titleLabel = root.Q<Label>("title-label");
+        playLabel = root.Q<Label>("play-label");
+        hazardBannerLabel = root.Q<Label>("hazard-banner-label");
         tutorialStepLabel = root.Q<Label>("tutorial-step-label");
         tutorialHintLabel = root.Q<Label>("tutorial-hint-label");
         homeChallengeLabel = root.Q<Label>("home-challenge-label");
@@ -615,6 +661,8 @@ public class DriftRacerGameUIController : MonoBehaviour
         HideCountdown();
         HideSplitToast();
         HideTutorialPrompt();
+        HideHazardBanner();
+        HideTouchSteerHint();
         SetStuckPrompt(false, 0f);
         SetDeltasVisible(false);
         SetSpeedBarVisible(false);
@@ -636,6 +684,17 @@ public class DriftRacerGameUIController : MonoBehaviour
             raceManager.ExitCompetePreview();
             raceManager.StopForHome();
         }
+
+        RefreshPlayButtonProgressLabel();
+    }
+
+    void RefreshPlayButtonProgressLabel()
+    {
+        if (playLabel == null) return;
+        int savedLevel = GameSaveManager.CurrentLevel;
+        playLabel.text = (savedLevel > 0 && GameSaveManager.TutorialCompleted)
+            ? $"PLAY · LV {savedLevel + 1}"
+            : "PLAY";
     }
 
     public void SetHomeChallengeBanner(bool visible, string text)
@@ -745,8 +804,13 @@ public class DriftRacerGameUIController : MonoBehaviour
             if (lampsRoot != null) lampsRoot.style.display = DisplayStyle.None;
             if (countdownLabel != null) countdownLabel.style.display = DisplayStyle.None;
             HideSplitToast();
+            HideTouchSteerHint();
             SetStuckPrompt(false, 0f);
             SetSpeedAndBoost(0f, 1f, 0f, false, false);
+        }
+        else if (Input.touchSupported || Application.isMobilePlatform || Screen.width < Screen.height)
+        {
+            ShowTouchSteerHint(4.0f);
         }
 
         SetDeltasVisible(active);
@@ -900,14 +964,104 @@ public class DriftRacerGameUIController : MonoBehaviour
 
     public void ShowTutorialPrompt(string stepTitle, string hintText)
     {
+        isTutorialBannerActive = true;
         if (tutorialBanner != null) tutorialBanner.style.display = DisplayStyle.Flex;
         if (tutorialStepLabel != null) tutorialStepLabel.text = stepTitle;
         if (tutorialHintLabel != null) tutorialHintLabel.text = hintText;
+        SetDeltasVisible(false);
     }
 
     public void HideTutorialPrompt()
     {
+        isTutorialBannerActive = false;
         if (tutorialBanner != null) tutorialBanner.style.display = DisplayStyle.None;
+    }
+
+    /// <summary>Shows a bold top banner for Lava / Ice / Void hazard warnings or Lava wipeout restart.</summary>
+    /// <param name="styleIndex">0 = Lava orange, 1 = Ice cyan, 2 = Neon Void magenta</param>
+    public void ShowHazardBanner(string message, int styleIndex)
+    {
+        if (hazardBanner == null || hazardBannerLabel == null) return;
+        hazardBannerLabel.text = message;
+        hazardBanner.EnableInClassList("hazard-banner--ice", styleIndex == 1);
+        hazardBanner.EnableInClassList("hazard-banner--void", styleIndex == 2);
+        hazardBanner.style.display = DisplayStyle.Flex;
+    }
+
+    public void HideHazardBanner()
+    {
+        if (hazardBanner != null) hazardBanner.style.display = DisplayStyle.None;
+    }
+
+    public void ShowTouchSteerHint(float durationSeconds = 4.0f)
+    {
+        if (touchSteerHint == null) return;
+        touchSteerHint.style.display = DisplayStyle.Flex;
+        touchHintTimer = durationSeconds;
+    }
+
+    public void HideTouchSteerHint()
+    {
+        touchHintTimer = 0f;
+        if (touchSteerHint != null) touchSteerHint.style.display = DisplayStyle.None;
+    }
+
+    /// <summary>Applies the equipped Portal Theme palette across Home, HUD, Compete, and Finish UI.</summary>
+    public void ApplyThemePalette(Color accentPrimary, Color accentSecondary, Color surfaceBg, bool isDefaultTheme)
+    {
+        if (root == null) return;
+
+        Color primary = isDefaultTheme ? new Color(0.961f, 0.769f, 0f, 1f) : accentPrimary;
+        Color secondary = isDefaultTheme ? new Color(0f, 0.898f, 1f, 1f) : accentSecondary;
+        Color pillBg = isDefaultTheme
+            ? new Color(0.067f, 0.086f, 0.125f, 0.90f)
+            : new Color(surfaceBg.r * 0.85f, surfaceBg.g * 0.85f, surfaceBg.b * 0.85f, 0.92f);
+
+        // Home accents
+        if (playLabel != null) playLabel.style.color = primary;
+        if (playButton != null) SetBorderColor(playButton, isDefaultTheme ? new Color(1f, 1f, 1f, 0.14f) : primary);
+        if (competeButton != null) SetBorderColor(competeButton, secondary);
+        var competeLbl = root.Q<Label>("compete-label");
+        if (competeLbl != null) competeLbl.style.color = secondary;
+        if (homeTutorialButton != null) SetBorderColor(homeTutorialButton, primary);
+        var tutLbl = homeTutorialButton != null ? homeTutorialButton.Q<Label>() : null;
+        if (tutLbl != null) tutLbl.style.color = primary;
+        if (bgLayer != null)
+            bgLayer.style.unityBackgroundImageTintColor = isDefaultTheme ? Color.white : Color.Lerp(Color.white, primary, 0.24f);
+
+        // HUD pills, timer target & pause button
+        foreach (var pill in root.Query<VisualElement>(className: "hud-pill").ToList())
+        {
+            pill.style.backgroundColor = pillBg;
+            SetBorderColor(pill, new Color(primary.r, primary.g, primary.b, 0.50f));
+        }
+        if (bestLabel != null) bestLabel.style.color = primary;
+        if (pauseButton != null)
+        {
+            pauseButton.style.color = primary;
+            pauseButton.style.backgroundColor = pillBg;
+            SetBorderColor(pauseButton, new Color(primary.r, primary.g, primary.b, 0.55f));
+        }
+
+        // Compete & Finish cards
+        var competeCard = root.Q<VisualElement>("compete-card");
+        if (competeCard != null)
+        {
+            competeCard.style.backgroundColor = new Color(pillBg.r, pillBg.g, pillBg.b, 0.95f);
+            SetBorderColor(competeCard, primary);
+        }
+        if (nextButton != null) nextButton.style.backgroundColor = primary;
+        if (finishTitleLabel != null) finishTitleLabel.style.color = primary;
+        if (countdownLabel != null) countdownLabel.style.color = primary;
+    }
+
+    static void SetBorderColor(VisualElement el, Color col)
+    {
+        if (el == null) return;
+        el.style.borderTopColor = col;
+        el.style.borderRightColor = col;
+        el.style.borderBottomColor = col;
+        el.style.borderLeftColor = col;
     }
 
     public void SetStuckPrompt(bool visible, float holdProgress)
@@ -1013,7 +1167,8 @@ public class DriftRacerGameUIController : MonoBehaviour
 
     void SetDeltasVisible(bool visible)
     {
-        DisplayStyle ds = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        bool show = visible && !isTutorialBannerActive;
+        DisplayStyle ds = show ? DisplayStyle.Flex : DisplayStyle.None;
         if (paceDeltaLabel != null) paceDeltaLabel.style.display = ds;
         if (speedDeltaLabel != null) speedDeltaLabel.style.display = ds;
     }
@@ -1427,6 +1582,7 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         isMuted = !isMuted;
         AudioListener.volume = isMuted ? 0f : 1f;
+        GameSaveManager.AudioMuted = isMuted;
         RefreshSoundUI();
         if (!isMuted && raceManager != null && raceManager.raceAudio != null)
             raceManager.raceAudio.PlayUiClick();

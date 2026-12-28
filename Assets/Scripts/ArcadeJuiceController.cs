@@ -8,11 +8,23 @@ public class ArcadeJuiceController : MonoBehaviour
     public RaceAudio raceAudio;
 
     [Header("Drift Charge & Mini-Turbo")]
-    public float driftChargeTimeForBoost = 0.85f;
-    public float minDriftSpeed = 5f;
+    public float driftChargeTimeForBoost = 0.72f;
+    public float minDriftSpeed = 4.2f;
     public float boostImpulse = 9.5f;
     public float boostSustainForce = 20.9f; // Matches your original boostImpulse * 2.2f
-    public float boostDuration = 0.45f;
+    public float boostDuration = 0.48f;
+    public float driftZoneChargeMultiplier = 1.65f;
+    [HideInInspector] public float trackBoostScale = 1f;
+    [HideInInspector] public float trackChargeRateScale = 1f;
+
+    public event System.Action NiceDriftCompleted;
+
+    [Header("Apex Focus (Subtle Drift Slow-Motion)")]
+    public bool enableDriftSlowMo = true;
+    [Range(0.65f, 0.95f)] public float driftSlowMoScale = 0.80f;
+    public float slowMoEntryDelay = 0.14f;
+    public float slowMoInRate = 6.5f;
+    public float slowMoOutRate = 10.5f;
 
     [Header("Boost Trail Colors")]
     public TrailRenderer boostTrail;
@@ -32,27 +44,37 @@ public class ArcadeJuiceController : MonoBehaviour
     private Rigidbody2D rb;
 
     private float driftCharge;
+    private float sustainedDriftTime;
     private float boostTimer;
     private float shakeTimer;
     private float shakeStrength;
     private Vector3 appliedShakeOffset;
+    private float baseFixedDeltaTime = 0.02f;
+    private bool slowMoControllingTime;
 
     private Gradient normalGradient;
     private Gradient turboGradient;
+    private Color lastNormalColor;
 
     private bool IsRaceActive =>
-        (car != null && car.enabled) && (raceManager == null || raceManager.IsRaceActive);
+        (car != null && car.enabled) && (raceManager == null || (raceManager.IsRaceActive && !raceManager.IsPaused));
 
     public float DriftChargeNormalized =>
         driftChargeTimeForBoost > 0.01f ? Mathf.Clamp01(driftCharge / driftChargeTimeForBoost) : 0f;
 
     public bool IsBoostActive => boostTimer > 0f;
 
+    public float DriftFocusNormalized =>
+        enableDriftSlowMo && driftSlowMoScale < 0.99f
+            ? Mathf.Clamp01((1f - Time.timeScale) / Mathf.Max(0.01f, 1f - driftSlowMoScale))
+            : 0f;
+
     public float BoostRemainingNormalized =>
         boostDuration > 0.01f && boostTimer > 0f ? Mathf.Clamp01(boostTimer / boostDuration) : 0f;
 
     void Awake()
     {
+        baseFixedDeltaTime = Time.fixedDeltaTime > 0.001f ? Time.fixedDeltaTime : 0.02f;
         car = GetComponent<ArcadeCarController>();
         rb = GetComponent<Rigidbody2D>();
 
@@ -67,6 +89,7 @@ public class ArcadeJuiceController : MonoBehaviour
         if (cameraTransform == null && Camera.main != null)
             cameraTransform = Camera.main.transform;
 
+        lastNormalColor = normalTrailColor;
         normalGradient = BuildFadeGradient(normalTrailColor);
         turboGradient = BuildFadeGradient(turboTrailColor);
 
@@ -84,24 +107,41 @@ public class ArcadeJuiceController : MonoBehaviour
         StopAllShakeAndEffects();
     }
 
+    void OnDestroy()
+    {
+        RestoreTimeScaleImmediate();
+    }
+
     void Update()
     {
         if (!IsRaceActive)
         {
-            StopAllShakeAndEffects();
+            // Never clobber Time.timeScale = 0 during Pause or Ads; only restore if slow-mo owns it
+            if (slowMoControllingTime)
+                RestoreTimeScaleImmediate();
+            StopAllShakeAndEffects(restoreTime: false);
             return;
         }
 
-        // 1. Drift charge while sliding at speed
-        float sidewaysSpeed = Mathf.Abs(Vector2.Dot(rb.linearVelocity, transform.right));
-        bool isDrifting = sidewaysSpeed > car.skidSlipThreshold && rb.linearVelocity.magnitude > minDriftSpeed;
+        // Rebuild normal gradient cleanly if Portal Edition switched car trail color at runtime
+        if (normalTrailColor != lastNormalColor)
+        {
+            lastNormalColor = normalTrailColor;
+            normalGradient = BuildFadeGradient(normalTrailColor);
+        }
+
+        // 1. Drift charge while sliding at speed (uses car.IsSliding so manual & auto drift both charge cleanly!)
+        bool isDrifting = car != null && car.IsSliding && rb.linearVelocity.magnitude > minDriftSpeed;
 
         if (isDrifting)
         {
-            driftCharge = Mathf.Min(driftChargeTimeForBoost * 1.05f, driftCharge + Time.deltaTime);
+            float chargeRate = ((car != null && car.InDriftZone) ? driftZoneChargeMultiplier : 1f) * trackChargeRateScale;
+            driftCharge = Mathf.Min(driftChargeTimeForBoost * 1.05f, driftCharge + Time.unscaledDeltaTime * chargeRate);
+            sustainedDriftTime += Time.unscaledDeltaTime;
         }
         else
         {
+            sustainedDriftTime = 0f;
             if (driftCharge >= driftChargeTimeForBoost)
             {
                 TriggerMiniTurbo();
@@ -109,33 +149,98 @@ public class ArcadeJuiceController : MonoBehaviour
             }
             else if (driftCharge > 0f)
             {
-                // Smooth decay instead of an abrupt 1-frame snap when exiting an incomplete drift
-                driftCharge = Mathf.MoveTowards(driftCharge, 0f, Time.deltaTime * 2.2f);
+                // Forgiving slow decay so tiny steering corrections mid-corner don't wipe your charge!
+                driftCharge = Mathf.MoveTowards(driftCharge, 0f, Time.unscaledDeltaTime * 1.35f);
             }
         }
 
-        // 2. Active mini-turbo timer & trail color
+        // Warm amber tire-mark glow once Mini-Turbo is charged or active!
+        if (car != null)
+            car.SetHotTireMarks(driftCharge >= driftChargeTimeForBoost * 0.92f || boostTimer > 0f);
+
+        // 2. Subtle Apex Focus slow-motion during sustained drifts (gives players crisp corner control!)
+        UpdateDriftSlowMo(isDrifting);
+
+        // 3. Active mini-turbo timer & trail color (keep normal cyan racing line alive when not boosting!)
         if (boostTimer > 0f)
         {
-            boostTimer -= Time.deltaTime;
+            boostTimer -= Time.unscaledDeltaTime;
             ApplyTrailGradient(turboGradient, emitting: true);
         }
         else
         {
-            ApplyTrailGradient(normalGradient, emitting: false);
+            ApplyTrailGradient(normalGradient, emitting: car != null && car.showCenterRacingLine);
         }
 
-        // 3. Shake countdown
+        // 4. Shake countdown
         if (shakeTimer > 0f)
-            shakeTimer -= Time.deltaTime;
+            shakeTimer -= Time.unscaledDeltaTime;
         else
             shakeStrength = 0f;
+    }
+
+    void UpdateDriftSlowMo(bool isDrifting)
+    {
+        // Never fight Pause or Portal Ad overlays (which set Time.timeScale == 0)
+        if (!enableDriftSlowMo || Time.timeScale <= 0.05f)
+            return;
+
+        bool wantFocus = isDrifting && sustainedDriftTime >= slowMoEntryDelay && boostTimer <= 0f;
+        float targetScale = wantFocus ? Mathf.Clamp(driftSlowMoScale, 0.65f, 0.96f) : 1f;
+        float rate = wantFocus ? slowMoInRate : slowMoOutRate;
+
+        float nextScale = Mathf.Lerp(Time.timeScale, targetScale, Time.unscaledDeltaTime * rate);
+        if (!wantFocus && Mathf.Abs(1f - nextScale) < 0.008f)
+        {
+            nextScale = 1f;
+            slowMoControllingTime = false;
+        }
+        else if (wantFocus || slowMoControllingTime)
+        {
+            slowMoControllingTime = true;
+        }
+
+        if (slowMoControllingTime || Mathf.Abs(Time.timeScale - nextScale) > 0.001f)
+        {
+            Time.timeScale = nextScale;
+            Time.fixedDeltaTime = baseFixedDeltaTime * nextScale;
+        }
+    }
+
+    public void RestoreTimeScaleImmediate()
+    {
+        if (slowMoControllingTime)
+        {
+            slowMoControllingTime = false;
+            if (Time.timeScale > 0.05f)
+                Time.timeScale = 1f;
+            Time.fixedDeltaTime = baseFixedDeltaTime;
+        }
+    }
+
+    /// <summary>Triggered by on-track Boost Pads for an instant punchy speed burst.</summary>
+    public void TriggerTrackBoostPad(float impulse = 6.5f, float duration = 0.42f)
+    {
+        if (!IsRaceActive) return;
+
+        boostTimer = Mathf.Max(boostTimer, duration);
+        if (rb != null)
+            rb.AddForce(transform.up * impulse, ForceMode2D.Impulse);
+
+        RestoreTimeScaleImmediate();
+        ApplyTrailGradient(turboGradient, emitting: true);
+
+        shakeStrength = Mathf.Max(shakeStrength, turboShakeMagnitude * 0.85f);
+        shakeTimer = Mathf.Max(shakeTimer, turboShakeDuration);
+
+        if (raceAudio != null)
+            raceAudio.PlayBoost();
     }
 
     void FixedUpdate()
     {
         if (IsRaceActive && boostTimer > 0f && rb != null)
-            rb.AddForce(transform.up * boostSustainForce, ForceMode2D.Force);
+            rb.AddForce(transform.up * (boostSustainForce * trackBoostScale), ForceMode2D.Force);
     }
 
     void LateUpdate()
@@ -161,11 +266,11 @@ public class ArcadeJuiceController : MonoBehaviour
         if (!IsRaceActive) return;
 
         float impact = collision.relativeVelocity.magnitude;
-        if (impact > 4.5f)
+        if (impact > 5.0f)
         {
-            shakeStrength = Mathf.Clamp(impact * 0.025f, 0.05f, impactShakeMagnitude);
+            shakeStrength = Mathf.Clamp(impact * 0.024f, 0.05f, impactShakeMagnitude);
             shakeTimer = impactShakeDuration;
-            driftCharge = Mathf.Max(0f, driftCharge - 0.35f);
+            driftCharge = Mathf.Max(0f, driftCharge - 0.22f);
         }
     }
 
@@ -173,10 +278,11 @@ public class ArcadeJuiceController : MonoBehaviour
     {
         if (!IsRaceActive) return;
 
-        boostTimer = boostDuration;
+        boostTimer = boostDuration * Mathf.Clamp(trackBoostScale, 0.65f, 1.15f);
         if (rb != null)
-            rb.AddForce(transform.up * boostImpulse, ForceMode2D.Impulse);
+            rb.AddForce(transform.up * (boostImpulse * trackBoostScale), ForceMode2D.Impulse);
 
+        RestoreTimeScaleImmediate();
         ApplyTrailGradient(turboGradient, emitting: true);
 
         shakeStrength = turboShakeMagnitude;
@@ -184,11 +290,13 @@ public class ArcadeJuiceController : MonoBehaviour
 
         if (raceAudio != null)
             raceAudio.PlayBoost();
+
+        NiceDriftCompleted?.Invoke();
     }
 
     public void ResetJuice()
     {
-        StopAllShakeAndEffects();
+        StopAllShakeAndEffects(restoreTime: true);
     }
 
     public void OnNewBestCelebration()
@@ -199,12 +307,19 @@ public class ArcadeJuiceController : MonoBehaviour
         shakeTimer = newBestShakeDuration;
     }
 
-    void StopAllShakeAndEffects()
+    void StopAllShakeAndEffects(bool restoreTime = true)
     {
         driftCharge = 0f;
+        sustainedDriftTime = 0f;
         boostTimer = 0f;
         shakeTimer = 0f;
         shakeStrength = 0f;
+
+        if (restoreTime)
+            RestoreTimeScaleImmediate();
+
+        if (car != null)
+            car.SetHotTireMarks(false);
 
         RemoveShakeOffset();
         ApplyTrailGradient(normalGradient, emitting: false);

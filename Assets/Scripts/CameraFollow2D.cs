@@ -18,10 +18,13 @@ public class CameraFollow2D : MonoBehaviour
     public float maxZoom = 15f;
     public float maxSpeedForZoom = 16f;
     public float zoomSmoothSpeed = 3.2f;
+    public float driftFocusZoomPull = 0.75f;
+    public float boostZoomKick = 0.95f;
 
     private Camera cam;
     private Transform cachedTarget;
     private Rigidbody2D targetRb;
+    private ArcadeJuiceController targetJuice;
     private Vector3 velocity = Vector3.zero;
 
     private bool isPreviewMode;
@@ -50,6 +53,7 @@ public class CameraFollow2D : MonoBehaviour
     {
         cachedTarget = target;
         targetRb = target != null ? target.GetComponent<Rigidbody2D>() : null;
+        targetJuice = target != null ? target.GetComponent<ArcadeJuiceController>() : null;
     }
 
     /// <summary>Frames the entire generated track cleanly around the Compete panel
@@ -157,7 +161,13 @@ public class CameraFollow2D : MonoBehaviour
             float mult = GetAspectZoomMultiplier();
             float speedRatio = Mathf.Clamp01(currentSpeed / Mathf.Max(0.01f, maxSpeedForZoom));
             float targetZoom = Mathf.Lerp(minZoom * mult, maxZoom * mult, speedRatio);
-            cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetZoom, zoomSmoothSpeed * Time.deltaTime);
+            if (targetJuice != null)
+            {
+                targetZoom -= targetJuice.DriftFocusNormalized * driftFocusZoomPull;
+                if (targetJuice.IsBoostActive)
+                    targetZoom += boostZoomKick;
+            }
+            cam.orthographicSize = Mathf.Lerp(cam.orthographicSize, targetZoom, zoomSmoothSpeed * Time.unscaledDeltaTime);
         }
     }
 }

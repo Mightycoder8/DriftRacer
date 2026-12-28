@@ -1,9 +1,13 @@
 /* DriftRacer — 100% Spec Sheet 3-Screen UI (Unity 6 UI Toolkit-safe USS) */
 
 :root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     width: 100%;
     height: 100%;
-    flex-grow: 1;
     -unity-font-definition: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
     -unity-font: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
 }
@@ -182,6 +186,10 @@ IntegerField {
     top: 83.4%;
     width: 17.6%;
     height: 7.8%;
+}
+
+.sound-btn--full {
+    width: 36.6%;
 }
 
 .exit-btn {
@@ -848,13 +856,83 @@ IntegerField {
     border-color: #EF4444;
 }
 
-/* Guided Tutorial Prompt Banner */
-.tutorial-banner {
+/* Hazard Mode Warning & Lava Wipeout Banner */
+.hazard-banner {
     position: absolute;
-    top: 132px;
+    top: 174px;
     left: 0;
     right: 0;
     align-items: center;
+    padding-left: 20px;
+    padding-right: 20px;
+    display: none;
+}
+
+.hazard-banner-label {
+    background-color: rgba(24, 8, 6, 0.94);
+    border-width: 2px;
+    border-color: #FF4500;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
+    padding: 10px 24px;
+    color: #FFB000;
+    font-size: 22px;
+    -unity-font-style: bold;
+    letter-spacing: 2px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.hazard-banner--ice .hazard-banner-label {
+    background-color: rgba(8, 22, 34, 0.94);
+    border-color: #38BDF8;
+    color: #BAE6FD;
+}
+
+.hazard-banner--void .hazard-banner-label {
+    background-color: rgba(20, 8, 30, 0.94);
+    border-color: #FF3894;
+    color: #FF78B8;
+}
+
+/* Mobile Touch Steering Hint (translucent bottom-side cues, auto-hides on first steer) */
+.touch-steer-hint {
+    position: absolute;
+    bottom: 208px;
+    left: 24px;
+    right: 24px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    display: none;
+}
+
+.touch-hint-pill {
+    background-color: rgba(11, 17, 30, 0.68);
+    border-width: 1.5px;
+    border-color: rgba(245, 196, 0, 0.55);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    padding: 9px 16px;
+    color: rgba(248, 250, 252, 0.90);
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+}
+
+/* Guided Tutorial Prompt Banner (deltas hidden during tutorial so zero overlap) */
+.tutorial-banner {
+    position: absolute;
+    top: 118px;
+    left: 0;
+    right: 0;
+    align-items: center;
+    padding-left: 24px;
+    padding-right: 24px;
     display: none;
 }
 
@@ -1166,10 +1244,12 @@ IntegerField {
 
 .finish-modal {
     width: 760px;
-    min-height: 540px;
+    max-width: 94%;
+    min-height: 520px;
+    max-height: 88%;
     background-color: transparent;
     -unity-background-scale-mode: stretch-to-fill;
-    padding: 36px 52px 40px 52px;
+    padding: 34px 52px 36px 52px;
     align-items: center;
     justify-content: center;
 }
@@ -1499,15 +1579,145 @@ IntegerField {
 }
 
 /* =========================================================
-   RESPONSIVE BREAKPOINTS (COMPACT LANDSCAPE & PORTRAIT PHONE)
+   RESPONSIVE BREAKPOINTS (ALL ASPECT RATIOS & PORTAL LAYERING)
    ========================================================= */
 
-/* Square / 4:3 / Narrow Landscape Windows */
-.layout-compact .title-label {
-    font-size: 96px;
+/* Portal Edition Coordination: keep Home tutorial & Finish modal clear of Portal bars */
+.has-portal-overlay .home-tutorial-btn {
+    top: auto;
+    bottom: 26px;
+    right: 34px;
 }
 
-/* Portrait Mobile Phones (1080px reference width) */
+.has-portal-overlay .finish-backdrop {
+    padding-bottom: 108px;
+}
+
+/* Ultrawide 21:9 Desktop & 19.5:9 Landscape Phones */
+.layout-ultrawide .title-label {
+    left: 88px;
+    top: 58px;
+    width: 860px;
+    height: 165px;
+    font-size: 112px;
+}
+
+.layout-ultrawide .drift-car {
+    left: 120px;
+    top: 235px;
+    width: 610px;
+    height: 360px;
+}
+
+.layout-ultrawide .home-challenge-banner {
+    left: 88px;
+    top: 590px;
+    width: 680px;
+}
+
+.layout-ultrawide .play-btn {
+    left: 88px;
+    top: 650px;
+    width: 680px;
+    height: 110px;
+}
+
+.layout-ultrawide .compete-btn {
+    left: 88px;
+    top: 778px;
+    width: 680px;
+    height: 90px;
+}
+
+.layout-ultrawide .sound-btn {
+    left: 88px;
+    top: 886px;
+    width: 328px;
+    height: 82px;
+}
+
+.layout-ultrawide .sound-btn--full {
+    width: 680px;
+}
+
+.layout-ultrawide .exit-btn {
+    left: 440px;
+    top: 886px;
+    width: 328px;
+    height: 82px;
+}
+
+.layout-ultrawide .top-hud {
+    padding: 20px 54px;
+}
+
+.layout-ultrawide .compete-layer {
+    padding-left: 56px;
+}
+
+/* Square / 4:3 / 5:4 Tablets & Narrow Landscape Windows */
+.layout-compact .title-label {
+    left: 4.5%;
+    top: 6.5%;
+    width: 52%;
+    font-size: 92px;
+}
+
+.layout-compact .drift-car {
+    left: 6.5%;
+    top: 22%;
+    width: 36%;
+    height: 28%;
+}
+
+.layout-compact .home-challenge-banner {
+    top: 50.5%;
+    width: 38%;
+}
+
+.layout-compact .play-btn {
+    left: 4.5%;
+    top: 55.5%;
+    width: 38%;
+    height: 98px;
+}
+
+.layout-compact .compete-btn {
+    left: 4.5%;
+    top: 65.5%;
+    width: 38%;
+    height: 82px;
+}
+
+.layout-compact .sound-btn {
+    left: 4.5%;
+    top: 74.2%;
+    width: 18.2%;
+    height: 74px;
+}
+
+.layout-compact .sound-btn--full {
+    width: 38%;
+}
+
+.layout-compact .exit-btn {
+    left: 24.3%;
+    top: 74.2%;
+    width: 18.2%;
+    height: 74px;
+}
+
+.layout-compact .lamps-root {
+    scale: 0.88 0.88;
+    transform-origin: top center;
+}
+
+.layout-compact .compete-card {
+    width: 440px;
+    padding: 22px 24px;
+}
+
+/* Portrait Mobile Phones & Portrait Tablets (1080px reference width) */
 .layout-portrait .design-stage {
     background-color: #F5C400;
 }
@@ -1518,65 +1728,127 @@ IntegerField {
 
 .layout-portrait .title-label {
     left: 4%;
-    top: 7.5%;
+    top: 6.5%;
     width: 92%;
-    height: 11%;
-    font-size: 118px;
+    height: 10%;
+    font-size: 112px;
     letter-spacing: 2px;
     -unity-text-align: middle-center;
 }
 
 .layout-portrait .drift-car {
     left: 11%;
-    top: 19.5%;
+    top: 18.5%;
     width: 78%;
-    height: 26%;
+    height: 25%;
 }
 
 .layout-portrait .home-challenge-banner {
     left: 8%;
-    top: 46.5%;
+    top: 45.5%;
     width: 84%;
 }
 
 .layout-portrait .play-btn {
     left: 8%;
-    top: 52.0%;
+    top: 51.5%;
     width: 84%;
-    height: 7.4%;
+    height: 112px;
 }
 
 .layout-portrait .compete-btn {
     left: 8%;
-    top: 61.8%;
+    top: 61.2%;
     width: 84%;
-    height: 6.4%;
+    height: 98px;
 }
 
 .layout-portrait .sound-btn {
     left: 8%;
-    top: 70.6%;
+    top: 70.0%;
     width: 40%;
-    height: 6.0%;
+    height: 86px;
+}
+
+.layout-portrait .sound-btn--full {
+    width: 84%;
 }
 
 .layout-portrait .exit-btn {
     left: 52%;
-    top: 70.6%;
+    top: 70.0%;
     width: 40%;
-    height: 6.0%;
+    height: 86px;
+}
+
+/* Portrait + Portal Edition: reserve clean space at top for Portal Coins/Garage bar */
+.has-portal-overlay.layout-portrait .title-label {
+    top: 13.0%;
+    font-size: 106px;
+}
+
+.has-portal-overlay.layout-portrait .drift-car {
+    top: 23.5%;
+    height: 23.5%;
+}
+
+.has-portal-overlay.layout-portrait .home-challenge-banner {
+    top: 47.5%;
+}
+
+.has-portal-overlay.layout-portrait .play-btn {
+    top: 52.5%;
+}
+
+.has-portal-overlay.layout-portrait .compete-btn {
+    top: 62.2%;
+}
+
+.has-portal-overlay.layout-portrait .sound-btn,
+.has-portal-overlay.layout-portrait .exit-btn {
+    top: 71.0%;
+}
+
+.has-portal-overlay.layout-portrait .home-tutorial-btn {
+    left: 26%;
+    right: 26%;
+    top: auto;
+    bottom: 44px;
+    padding: 14px 20px;
+}
+
+.has-portal-overlay.layout-portrait .finish-backdrop {
+    padding-bottom: 224px;
+}
+
+/* Extra-Tall Modern Phones (9:19.5 / 9:21) */
+.layout-tall-portrait .title-label {
+    top: 12.5%;
+}
+
+.layout-tall-portrait .play-btn {
+    top: 53%;
+}
+
+.layout-tall-portrait .compete-btn {
+    top: 60.5%;
+}
+
+.layout-tall-portrait .sound-btn,
+.layout-tall-portrait .exit-btn {
+    top: 67.2%;
 }
 
 .layout-portrait .btn-primary-label {
-    font-size: 52px;
+    font-size: 50px;
 }
 
 .layout-portrait .btn-compete-label {
-    font-size: 36px;
+    font-size: 34px;
 }
 
 .layout-portrait .btn-secondary-label {
-    font-size: 28px;
+    font-size: 26px;
 }
 
 .layout-portrait .home-tutorial-btn {
@@ -1596,120 +1868,136 @@ IntegerField {
     align-items: center;
     padding-left: 24px;
     padding-right: 24px;
-    padding-bottom: 34px;
+    padding-bottom: 30px;
 }
 
 .layout-portrait .compete-card {
     width: 100%;
-    padding: 24px 26px 24px 26px;
+    max-height: 55%;
+    padding: 20px 24px 20px 24px;
 }
 
 .layout-portrait .compete-title {
-    font-size: 44px;
+    font-size: 40px;
 }
 
 .layout-portrait .compete-subtitle {
-    font-size: 14px;
-    margin-bottom: 12px;
+    font-size: 13px;
+    margin-bottom: 10px;
 }
 
 .layout-portrait .compete-preview-pill {
-    padding: 10px 14px;
-    margin-bottom: 14px;
+    padding: 9px 14px;
+    margin-bottom: 12px;
 }
 
 .layout-portrait .compete-choice-row {
-    margin-bottom: 14px;
+    margin-bottom: 12px;
 }
 
 .layout-portrait .choice-btn,
 .layout-portrait .stepper-btn,
 .layout-portrait .stepper-input {
-    height: 54px;
+    height: 50px;
 }
 
 .layout-portrait .compete-generate-btn {
-    height: 58px;
-    margin-bottom: 14px;
+    height: 54px;
+    margin-bottom: 12px;
 }
 
-/* Portrait In-Game HUD */
+/* Portrait In-Game HUD (guaranteed horizontal clearance for left pill, center lights & right timer) */
 .layout-portrait .top-hud {
-    padding: 24px 20px 0 20px;
+    padding: 18px 18px 0 18px;
 }
 
 .layout-portrait .hud-pill--left {
-    padding: 10px 16px;
+    padding: 9px 14px;
 }
 
 .layout-portrait .hud-meta {
-    font-size: 24px;
+    font-size: 21px;
 }
 
 .layout-portrait .hud-pill--right {
-    min-width: 196px;
-    padding: 8px 16px;
+    min-width: 176px;
+    padding: 8px 14px;
 }
 
 .layout-portrait .hud-target {
-    font-size: 17px;
+    font-size: 16px;
 }
 
 .layout-portrait .hud-timer {
-    font-size: 36px;
+    font-size: 32px;
 }
 
 .layout-portrait .pause-icon-btn {
-    width: 48px;
-    height: 48px;
-    font-size: 20px;
-    margin-right: 10px;
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+    margin-right: 8px;
 }
 
 .layout-portrait .lamps-root {
-    scale: 0.72 0.72;
+    scale: 0.64 0.64;
     transform-origin: top center;
 }
 
 .layout-portrait .delta-group {
-    top: 108px;
+    top: 102px;
 }
 
 .layout-portrait .delta-pill {
-    font-size: 22px;
+    font-size: 21px;
     padding: 5px 14px;
 }
 
+.layout-portrait .split-toast {
+    top: 158px;
+}
+
 .layout-portrait .tutorial-banner {
-    top: 172px;
-    padding-left: 20px;
-    padding-right: 20px;
+    top: 122px;
+    padding-left: 18px;
+    padding-right: 18px;
 }
 
 .layout-portrait .tutorial-card {
     max-width: 100%;
-    padding: 14px 16px;
+    padding: 12px 14px;
 }
 
 .layout-portrait .tutorial-step-label {
-    font-size: 15px;
+    font-size: 14px;
 }
 
 .layout-portrait .tutorial-hint-label {
-    font-size: 19px;
+    font-size: 18px;
     white-space: normal;
 }
 
-.layout-portrait .stuck-prompt {
+.layout-portrait .touch-steer-hint {
     bottom: 248px;
+    left: 16px;
+    right: 16px;
+}
+
+.layout-portrait .touch-hint-pill {
+    font-size: 15px;
+    padding: 8px 12px;
+}
+
+.layout-portrait .stuck-prompt {
+    bottom: 244px;
 }
 
 .layout-portrait .speed-dock {
-    margin-bottom: 36px;
+    margin-bottom: 28px;
 }
 
 .layout-portrait .speed-bar-panel {
-    scale: 1.05 1.05;
+    scale: 0.98 0.98;
     transform-origin: bottom center;
 }
 
@@ -1717,57 +2005,69 @@ IntegerField {
 .layout-portrait .finish-modal {
     width: 980px;
     max-width: 94%;
-    min-height: 620px;
-    padding: 36px 34px 36px 34px;
+    min-height: 540px;
+    max-height: 82%;
+    padding: 30px 30px 30px 30px;
 }
 
 .layout-portrait .pause-modal {
     width: 900px;
     max-width: 92%;
-    min-height: 360px;
+    min-height: 340px;
 }
 
 .layout-portrait .finish-title {
-    font-size: 62px;
+    font-size: 56px;
 }
 
 .layout-portrait .finish-subtitle {
-    font-size: 18px;
+    font-size: 17px;
     white-space: normal;
     -unity-text-align: middle-center;
 }
 
+.layout-portrait .finish-medal-image {
+    width: 88px;
+    height: 88px;
+}
+
 .layout-portrait .finish-time {
-    font-size: 72px;
+    font-size: 64px;
 }
 
 .layout-portrait .finish-telemetry {
-    font-size: 17px;
+    font-size: 16px;
 }
 
 .layout-portrait .modal-btn {
-    height: 64px;
-    padding: 0 8px;
+    height: 60px;
+    padding: 0 6px;
+}
+
+.layout-portrait .modal-btn--spaced {
+    margin-right: 8px;
 }
 
 .layout-portrait .modal-btn-label {
-    font-size: 20px;
+    font-size: 18px;
+    letter-spacing: 0.6px;
 }
 
 .layout-portrait .share-link-row {
-    height: 54px;
+    height: 50px;
 }
 
 .layout-portrait .share-link-field {
-    height: 54px;
+    height: 50px;
 }
 
 .layout-portrait .copy-link-btn {
-    height: 54px;
-    width: 130px;
+    height: 50px;
+    width: 124px;
 }
 
 .layout-portrait .splash-logo-image {
-    width: 820px;
-    height: 540px;
+    width: 780px;
+    max-width: 86%;
+    height: 520px;
 }

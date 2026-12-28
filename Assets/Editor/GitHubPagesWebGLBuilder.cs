@@ -98,6 +98,20 @@ public static class GitHubPagesWebGLBuilder
         BuildSingleSceneWebGL(PortalScenePath, OutputFolder);
     }
 
+    [MenuItem("DriftRacer/Reset Local Save Data")]
+    public static void ResetLocalSaveData()
+    {
+        if (EditorUtility.DisplayDialog(
+            "Reset DriftRacer Save Data",
+            "Clear all saved levels, PB times, ghosts, coins, unlocked cars/themes, and tutorial progress?",
+            "Reset Save",
+            "Cancel"))
+        {
+            GameSaveManager.ResetAllProgress();
+            Debug.Log("[DriftRacer] All local save data cleared.");
+        }
+    }
+
     static void BuildSingleSceneWebGL(string scenePath, string outFolder)
     {
         if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))

@@ -1,9 +1,13 @@
 /* DriftRacer Portal Edition — Commercial Overlay UI (Unity 6 UI Toolkit-safe USS) */
 
 :root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     width: 100%;
     height: 100%;
-    flex-grow: 1;
     -unity-font-definition: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
     -unity-font: url("project://database/Assets/Fonts/ChakraPetch-Bold.ttf?fileID=12800000&guid=44a1b2c3d4e540019a01b2c3d4e50001&type=3#ChakraPetch-Bold");
 }
@@ -22,13 +26,15 @@ TextField {
     flex-grow: 1;
 }
 
-/* Top Home Bar (Coins + Garage + Daily + Survey) */
+/* Top Home Bar (anchored TOP-RIGHT over the dark circuit half so it NEVER overlaps DRIFTRACER title!) */
 .portal-home-bar {
     position: absolute;
-    left: 34px;
+    right: 34px;
     top: 22px;
+    max-width: 56%;
     flex-direction: row;
     align-items: center;
+    justify-content: flex-end;
     flex-wrap: wrap;
 }
 
@@ -44,6 +50,7 @@ TextField {
     border-bottom-right-radius: 10px;
     padding: 7px 14px;
     margin-right: 10px;
+    margin-bottom: 8px;
 }
 
 .coin-pill--compact {
@@ -89,6 +96,7 @@ TextField {
     border-bottom-right-radius: 9px;
     margin: 0;
     margin-right: 10px;
+    margin-bottom: 8px;
 }
 
 .portal-bar-btn:hover {
@@ -134,9 +142,11 @@ TextField {
 /* Post-Race Coin Payout & 2X Ad Reward Dock */
 .finish-reward-dock {
     position: absolute;
-    bottom: 24px;
+    bottom: 18px;
     left: 0;
     right: 0;
+    padding-left: 20px;
+    padding-right: 20px;
     align-items: center;
     justify-content: center;
     display: none;
@@ -145,6 +155,8 @@ TextField {
 .reward-dock-card {
     flex-direction: row;
     align-items: center;
+    justify-content: center;
+    max-width: 100%;
     background-color: rgba(11, 17, 30, 0.96);
     border-width: 2px;
     border-color: #F5C400;
@@ -187,6 +199,7 @@ TextField {
     border-bottom-right-radius: 8px;
     margin: 0;
     margin-right: 10px;
+    margin-bottom: 8px;
 }
 
 .reward-ad-btn:hover {
@@ -253,21 +266,84 @@ TextField {
     flex-direction: column;
 }
 
-.shop-modal {
+.shop-modal,
+.levels-modal {
     width: 960px;
     max-width: 94%;
     height: 760px;
     max-height: 90%;
 }
 
+.hazard-pill {
+    align-self: flex-start;
+    padding: 3px 9px;
+    border-top-left-radius: 5px;
+    border-top-right-radius: 5px;
+    border-bottom-left-radius: 5px;
+    border-bottom-right-radius: 5px;
+    font-size: 11px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    margin-top: 6px;
+    margin-bottom: 6px;
+    background-color: rgba(148, 163, 184, 0.16);
+    color: #CBD5E1;
+}
+
+.hazard-pill--lava {
+    background-color: rgba(255, 69, 0, 0.24);
+    color: #FFB000;
+}
+
+.hazard-pill--ice {
+    background-color: rgba(56, 189, 248, 0.22);
+    color: #7DD3FC;
+}
+
+.hazard-pill--void {
+    background-color: rgba(255, 56, 148, 0.24);
+    color: #FF78B8;
+}
+
+.hazard-pill--rain {
+    background-color: rgba(56, 189, 248, 0.22);
+    color: #93C5FD;
+}
+
+.level-meta-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.level-pb-label {
+    color: #CBD5E1;
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
+.level-medal-tag {
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 1.2px;
+    color: #94A3B8;
+}
+
+.level-medal-tag--gold { color: #F5C400; }
+.level-medal-tag--silver { color: #E2E8F0; }
+.level-medal-tag--bronze { color: #FDBA74; }
+
 .daily-modal {
     width: 780px;
     max-width: 92%;
+    max-height: 90%;
 }
 
 .survey-modal {
     width: 720px;
     max-width: 92%;
+    max-height: 90%;
 }
 
 .modal-header-row {
@@ -339,6 +415,9 @@ TextField {
     color: #F8FAFC;
     font-size: 20px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    justify-content: center;
+    align-items: center;
     margin: 0;
     padding: 0;
 }
@@ -843,25 +922,156 @@ TextField {
     letter-spacing: 1.6px;
 }
 
-/* Portrait Mobile Adaptation */
+/* =========================================================
+   RESPONSIVE ADAPTATION (ALL SCREEN SIZES)
+   ========================================================= */
+
+/* Ultrawide 21:9 & Landscape Phones */
+.portal-ultrawide .portal-home-bar {
+    right: 54px;
+    top: 22px;
+    max-width: 52%;
+}
+
+/* Compact 4:3 / Narrow Desktop */
+.portal-compact .portal-home-bar {
+    right: 22px;
+    top: 18px;
+    max-width: 50%;
+}
+
+.portal-compact .portal-bar-btn {
+    padding: 7px 12px;
+    margin-right: 8px;
+}
+
+.portal-compact .portal-bar-btn-label {
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
+.portal-compact .coin-pill {
+    padding: 6px 11px;
+    margin-right: 8px;
+}
+
+.portal-compact .coin-value {
+    font-size: 18px;
+}
+
+/* Portrait Mobile Phones & Portrait Tablets (1080px reference width) */
 .portal-portrait .portal-home-bar {
     left: 20px;
     right: 20px;
-    top: 92px;
+    top: 24px;
+    max-width: 100%;
     justify-content: center;
+}
+
+.portal-portrait .coin-pill {
+    padding: 8px 14px;
+    margin-right: 10px;
+    margin-bottom: 10px;
+}
+
+.portal-portrait .portal-bar-btn {
+    padding: 9px 15px;
+    margin-right: 10px;
+    margin-bottom: 10px;
+}
+
+.portal-portrait .portal-bar-btn-label {
+    font-size: 16px;
+}
+
+.portal-portrait .portal-modal {
+    padding: 22px 22px;
+}
+
+.portal-portrait .shop-modal,
+.portal-portrait .levels-modal {
+    width: 94%;
+    height: 82%;
+    max-height: 86%;
+}
+
+.portal-portrait .shop-modal .modal-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 14px;
+}
+
+.portal-portrait .shop-modal .modal-header-right {
+    margin-top: 12px;
+    justify-content: space-between;
+}
+
+.portal-portrait .portal-modal-title {
+    font-size: 34px;
 }
 
 .portal-portrait .shop-card {
     width: 100%;
 }
 
+.portal-portrait .daily-modal,
+.portal-portrait .survey-modal {
+    width: 94%;
+    max-width: 94%;
+}
+
+.portal-portrait .daily-day-card {
+    padding: 12px 4px;
+    margin-right: 6px;
+}
+
+.portal-portrait .daily-day-num {
+    font-size: 12px;
+    letter-spacing: 0.8px;
+}
+
+.portal-portrait .daily-day-amount {
+    font-size: 20px;
+}
+
+.portal-portrait .finish-reward-dock {
+    bottom: 20px;
+}
+
 .portal-portrait .reward-dock-card {
     flex-direction: column;
-    width: 92%;
+    align-items: stretch;
+    width: 94%;
+    padding: 14px 18px;
 }
 
 .portal-portrait .reward-dock-info {
     margin-right: 0;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
     align-items: center;
+}
+
+.portal-portrait .reward-earned-title {
+    font-size: 22px;
+    -unity-text-align: middle-center;
+}
+
+.portal-portrait .reward-earned-sub {
+    font-size: 13px;
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+.portal-portrait .reward-ad-btn {
+    margin-right: 0;
+    margin-bottom: 8px;
+    padding: 12px 16px;
+}
+
+.portal-portrait .reward-survey-btn {
+    padding: 10px 16px;
+}
+
+.portal-portrait .portal-toast {
+    top: 150px;
 }

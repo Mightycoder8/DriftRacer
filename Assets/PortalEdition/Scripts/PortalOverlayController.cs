@@ -13,8 +13,11 @@ public class PortalOverlayController : MonoBehaviour
 {
     [Header("Visual Assets")]
     public Texture2D carPreviewTexture;
+    [Tooltip("Unique car sprites ordered to match Cars[] in PortalEconomyManager (APEX GT, FROST PULSE, SOLAR DRIFT, VENOM V8, PHANTOM X).")]
+    public Sprite[] carSprites;
 
     public event Action CarOrThemeChanged;
+    public event Action<int> LevelSelected;
     public event Action<bool> ModalOpenStateChanged;
 
     private UIDocument uiDoc;
@@ -24,6 +27,8 @@ public class PortalOverlayController : MonoBehaviour
     private VisualElement finishRewardDock;
     private VisualElement shopBackdrop;
     private VisualElement shopItemsContainer;
+    private VisualElement levelsBackdrop;
+    private VisualElement levelsItemsContainer;
     private VisualElement dailyBackdrop;
     private VisualElement dailyDaysRow;
     private VisualElement surveyBackdrop;
@@ -47,6 +52,7 @@ public class PortalOverlayController : MonoBehaviour
 
     private TextField surveyCommentInput;
 
+    private Button openLevelsBtn;
     private Button openGarageBtn;
     private Button openDailyBtn;
     private Button openSurveyBtn;
@@ -54,6 +60,7 @@ public class PortalOverlayController : MonoBehaviour
     private Button finishSurveyBtn;
     private Button shopFreeCoinsBtn;
     private Button shopCloseBtn;
+    private Button levelsCloseBtn;
     private Button tabCarsBtn;
     private Button tabThemesBtn;
     private Button dailyCloseBtn;
@@ -69,6 +76,7 @@ public class PortalOverlayController : MonoBehaviour
     private PortalEconomyManager economy;
     private PortalAdManager adManager;
     private PlayerSurveyManager surveyManager;
+    private TrackGenerator trackGenerator;
     private RaceAudio raceAudio;
 
     private bool showingCarsTab = true;
@@ -78,10 +86,12 @@ public class PortalOverlayController : MonoBehaviour
     private float toastTimer;
     private int lastScreenW;
     private int lastScreenH;
+    private Rect lastSafeArea;
     private bool eventsBound;
 
     public bool IsAnyModalOpen =>
         (shopBackdrop != null && shopBackdrop.style.display == DisplayStyle.Flex) ||
+        (levelsBackdrop != null && levelsBackdrop.style.display == DisplayStyle.Flex) ||
         (dailyBackdrop != null && dailyBackdrop.style.display == DisplayStyle.Flex) ||
         (surveyBackdrop != null && surveyBackdrop.style.display == DisplayStyle.Flex) ||
         (adBackdrop != null && adBackdrop.style.display == DisplayStyle.Flex);
@@ -90,12 +100,14 @@ public class PortalOverlayController : MonoBehaviour
         PortalEconomyManager econ,
         PortalAdManager ads,
         PlayerSurveyManager survey,
-        RaceAudio audio)
+        RaceAudio audio,
+        TrackGenerator trackGen = null)
     {
         economy = econ;
         adManager = ads;
         surveyManager = survey;
         raceAudio = audio;
+        trackGenerator = trackGen != null ? trackGen : FindFirstObjectByType<TrackGenerator>();
 
         if (economy != null)
         {
@@ -118,7 +130,12 @@ public class PortalOverlayController : MonoBehaviour
         root = uiDoc != null ? uiDoc.rootVisualElement : null;
         if (root == null) return;
 
-        root.style.flexGrow = 1;
+        // Overlay 100% full-screen on top of the base UIDocument (never split the panel 50/50!)
+        root.style.position = Position.Absolute;
+        root.style.left = 0;
+        root.style.top = 0;
+        root.style.right = 0;
+        root.style.bottom = 0;
         root.style.width = Length.Percent(100);
         root.style.height = Length.Percent(100);
         root.pickingMode = PickingMode.Ignore;
@@ -144,7 +161,7 @@ public class PortalOverlayController : MonoBehaviour
 
     void Update()
     {
-        if (Screen.width != lastScreenW || Screen.height != lastScreenH)
+        if (Screen.width != lastScreenW || Screen.height != lastScreenH || Screen.safeArea != lastSafeArea)
             UpdateResponsiveClass(force: false);
 
         if (toastTimer > 0f)
@@ -157,15 +174,36 @@ public class PortalOverlayController : MonoBehaviour
 
     void UpdateResponsiveClass(bool force)
     {
-        if (!force && Screen.width == lastScreenW && Screen.height == lastScreenH) return;
+        Rect safe = Screen.safeArea;
+        if (!force && Screen.width == lastScreenW && Screen.height == lastScreenH && safe == lastSafeArea) return;
         lastScreenW = Screen.width;
         lastScreenH = Screen.height;
+        lastSafeArea = safe;
 
-        float aspect = Screen.height > 0 ? Screen.width / (float)Screen.height : (16f / 9f);
-        bool isPortrait = aspect < 1.15f;
+        float screenW = Mathf.Max(1f, Screen.width);
+        float screenH = Mathf.Max(1f, Screen.height);
+        float aspect = screenW / screenH;
+        bool isPortrait = aspect < 1.10f;
+        bool isTallPortrait = isPortrait && aspect < 0.56f;
+        bool isCompact = !isPortrait && aspect < 1.55f;
+        bool isUltrawide = !isPortrait && aspect > 1.95f;
 
         if (portalRoot != null)
+        {
             portalRoot.EnableInClassList("portal-portrait", isPortrait);
+            portalRoot.EnableInClassList("portal-tall-portrait", isTallPortrait);
+            portalRoot.EnableInClassList("portal-compact", isCompact);
+            portalRoot.EnableInClassList("portal-ultrawide", isUltrawide);
+
+            Vector2Int refRes = isPortrait ? new Vector2Int(1080, 1920) : new Vector2Int(1920, 1080);
+            float matchVal = isPortrait ? 0.0f : (aspect >= 1.77f ? 1.0f : 0.0f);
+            float panelScale = matchVal < 0.5f ? (refRes.x / screenW) : (refRes.y / screenH);
+
+            portalRoot.style.paddingLeft = new Length(Mathf.Clamp(safe.xMin * panelScale, 0f, 160f), LengthUnit.Pixel);
+            portalRoot.style.paddingRight = new Length(Mathf.Clamp((screenW - safe.xMax) * panelScale, 0f, 160f), LengthUnit.Pixel);
+            portalRoot.style.paddingTop = new Length(Mathf.Clamp((screenH - safe.yMax) * panelScale, 0f, 140f), LengthUnit.Pixel);
+            portalRoot.style.paddingBottom = new Length(Mathf.Clamp(safe.yMin * panelScale, 0f, 140f), LengthUnit.Pixel);
+        }
     }
 
     void QueryElements()
@@ -175,6 +213,8 @@ public class PortalOverlayController : MonoBehaviour
         finishRewardDock = root.Q<VisualElement>("finish-reward-dock");
         shopBackdrop = root.Q<VisualElement>("shop-backdrop");
         shopItemsContainer = root.Q<VisualElement>("shop-items-container");
+        levelsBackdrop = root.Q<VisualElement>("levels-backdrop");
+        levelsItemsContainer = root.Q<VisualElement>("levels-items-container");
         dailyBackdrop = root.Q<VisualElement>("daily-backdrop");
         dailyDaysRow = root.Q<VisualElement>("daily-days-row");
         surveyBackdrop = root.Q<VisualElement>("survey-backdrop");
@@ -198,6 +238,7 @@ public class PortalOverlayController : MonoBehaviour
 
         surveyCommentInput = root.Q<TextField>("survey-comment-input");
 
+        openLevelsBtn = root.Q<Button>("open-levels-btn");
         openGarageBtn = root.Q<Button>("open-garage-btn");
         openDailyBtn = root.Q<Button>("open-daily-btn");
         openSurveyBtn = root.Q<Button>("open-survey-btn");
@@ -205,6 +246,7 @@ public class PortalOverlayController : MonoBehaviour
         finishSurveyBtn = root.Q<Button>("finish-survey-btn");
         shopFreeCoinsBtn = root.Q<Button>("shop-free-coins-btn");
         shopCloseBtn = root.Q<Button>("shop-close-btn");
+        levelsCloseBtn = root.Q<Button>("levels-close-btn");
         tabCarsBtn = root.Q<Button>("tab-cars-btn");
         tabThemesBtn = root.Q<Button>("tab-themes-btn");
         dailyCloseBtn = root.Q<Button>("daily-close-btn");
@@ -233,6 +275,7 @@ public class PortalOverlayController : MonoBehaviour
     void BindEvents()
     {
         if (eventsBound) return;
+        if (openLevelsBtn != null) openLevelsBtn.clicked += OpenLevelsModal;
         if (openGarageBtn != null) openGarageBtn.clicked += OpenShop;
         if (openDailyBtn != null) openDailyBtn.clicked += OpenDailyModal;
         if (openSurveyBtn != null) openSurveyBtn.clicked += OpenSurveyModal;
@@ -240,6 +283,7 @@ public class PortalOverlayController : MonoBehaviour
         if (finishSurveyBtn != null) finishSurveyBtn.clicked += OpenSurveyModal;
         if (shopFreeCoinsBtn != null) shopFreeCoinsBtn.clicked += OnShopFreeCoinsAdClicked;
         if (shopCloseBtn != null) shopCloseBtn.clicked += CloseAllModals;
+        if (levelsCloseBtn != null) levelsCloseBtn.clicked += CloseAllModals;
         if (tabCarsBtn != null) tabCarsBtn.clicked += SelectCarsTab;
         if (tabThemesBtn != null) tabThemesBtn.clicked += SelectThemesTab;
         if (dailyCloseBtn != null) dailyCloseBtn.clicked += CloseAllModals;
@@ -266,6 +310,7 @@ public class PortalOverlayController : MonoBehaviour
     void UnbindEvents()
     {
         if (!eventsBound) return;
+        if (openLevelsBtn != null) openLevelsBtn.clicked -= OpenLevelsModal;
         if (openGarageBtn != null) openGarageBtn.clicked -= OpenShop;
         if (openDailyBtn != null) openDailyBtn.clicked -= OpenDailyModal;
         if (openSurveyBtn != null) openSurveyBtn.clicked -= OpenSurveyModal;
@@ -273,6 +318,7 @@ public class PortalOverlayController : MonoBehaviour
         if (finishSurveyBtn != null) finishSurveyBtn.clicked -= OpenSurveyModal;
         if (shopFreeCoinsBtn != null) shopFreeCoinsBtn.clicked -= OnShopFreeCoinsAdClicked;
         if (shopCloseBtn != null) shopCloseBtn.clicked -= CloseAllModals;
+        if (levelsCloseBtn != null) levelsCloseBtn.clicked -= CloseAllModals;
         if (tabCarsBtn != null) tabCarsBtn.clicked -= SelectCarsTab;
         if (tabThemesBtn != null) tabThemesBtn.clicked -= SelectThemesTab;
         if (dailyCloseBtn != null) dailyCloseBtn.clicked -= CloseAllModals;
@@ -333,6 +379,15 @@ public class PortalOverlayController : MonoBehaviour
             finishRewardDock.style.display = DisplayStyle.None;
     }
 
+    public void OpenLevelsModal()
+    {
+        PlayClick();
+        CloseAllModals();
+        if (levelsBackdrop != null) levelsBackdrop.style.display = DisplayStyle.Flex;
+        RebuildLevelsList();
+        NotifyModalState();
+    }
+
     public void OpenShop()
     {
         PlayClick();
@@ -377,6 +432,7 @@ public class PortalOverlayController : MonoBehaviour
     public void CloseAllModals()
     {
         if (shopBackdrop != null) shopBackdrop.style.display = DisplayStyle.None;
+        if (levelsBackdrop != null) levelsBackdrop.style.display = DisplayStyle.None;
         if (dailyBackdrop != null) dailyBackdrop.style.display = DisplayStyle.None;
         if (surveyBackdrop != null) surveyBackdrop.style.display = DisplayStyle.None;
         NotifyModalState();
@@ -444,8 +500,8 @@ public class PortalOverlayController : MonoBehaviour
 
         if (showingCarsTab)
         {
-            foreach (var car in economy.Cars)
-                shopItemsContainer.Add(BuildCarCard(car));
+            for (int i = 0; i < economy.Cars.Length; i++)
+                shopItemsContainer.Add(BuildCarCard(economy.Cars[i], i));
         }
         else
         {
@@ -454,7 +510,87 @@ public class PortalOverlayController : MonoBehaviour
         }
     }
 
-    VisualElement BuildCarCard(PortalEconomyManager.CarSpec car)
+    void RebuildLevelsList()
+    {
+        if (levelsItemsContainer == null) return;
+        if (trackGenerator == null) trackGenerator = FindFirstObjectByType<TrackGenerator>();
+        levelsItemsContainer.Clear();
+        if (trackGenerator == null) return;
+
+        int highestUnlocked = GameSaveManager.HighestUnlockedLevel;
+        int currentLevel = GameSaveManager.CurrentLevel;
+        // Show at least all 8 handcrafted circuits (or up to HighestUnlocked + 2) so players can see upcoming Lava/Ice tracks!
+        int totalToShow = Mathf.Max(trackGenerator.StarterTrackCount, highestUnlocked + 2);
+
+        for (int i = 0; i < totalToShow; i++)
+        {
+            var info = trackGenerator.GetCampaignLevelInfo(i);
+            bool unlocked = i <= highestUnlocked;
+            bool isCurrent = i == currentLevel;
+
+            string suffix = info.laps > 1 ? $"{i}_L{info.laps}" : $"{i}";
+            float pb = GameSaveManager.LoadBestTime(suffix);
+            int medal = GameSaveManager.LoadBestMedal(suffix);
+
+            var card = new VisualElement();
+            card.AddToClassList("shop-card");
+            if (isCurrent) card.AddToClassList("shop-card--equipped");
+
+            var title = new Label($"LV {i + 1} · {info.name.ToUpper()}");
+            title.AddToClassList("shop-item-title");
+            card.Add(title);
+
+            var hazPill = new Label(TrackGenerator.GetHazardBadgeText(info.hazardMode));
+            hazPill.AddToClassList("hazard-pill");
+            if (info.hazardMode == TrackGenerator.TrackHazardMode.LavaAbyss) hazPill.AddToClassList("hazard-pill--lava");
+            else if (info.hazardMode == TrackGenerator.TrackHazardMode.IceCircuit) hazPill.AddToClassList("hazard-pill--ice");
+            else if (info.hazardMode == TrackGenerator.TrackHazardMode.NeonVoid) hazPill.AddToClassList("hazard-pill--void");
+            else if (info.hazardMode == TrackGenerator.TrackHazardMode.RainStorm) hazPill.AddToClassList("hazard-pill--rain");
+            card.Add(hazPill);
+
+            var metaRow = new VisualElement();
+            metaRow.AddToClassList("level-meta-row");
+            string lapStr = info.laps > 1 ? $"{info.laps} LAPS · " : "";
+            string pbStr = pb < float.MaxValue ? $"PB {pb:0.00}s" : "NO PB YET";
+            var pbLbl = new Label($"{lapStr}{pbStr}");
+            pbLbl.AddToClassList("level-pb-label");
+            metaRow.Add(pbLbl);
+
+            string medalStr = medal >= 3 ? "GOLD" : medal == 2 ? "SILVER" : medal == 1 ? "BRONZE" : "--";
+            var medalLbl = new Label(medalStr);
+            medalLbl.AddToClassList("level-medal-tag");
+            if (medal >= 3) medalLbl.AddToClassList("level-medal-tag--gold");
+            else if (medal == 2) medalLbl.AddToClassList("level-medal-tag--silver");
+            else if (medal == 1) medalLbl.AddToClassList("level-medal-tag--bronze");
+            metaRow.Add(medalLbl);
+            card.Add(metaRow);
+
+            var btn = new Button();
+            btn.AddToClassList("shop-action-btn");
+            if (!unlocked) btn.AddToClassList("shop-action-btn--locked");
+            else if (!isCurrent) btn.AddToClassList("shop-action-btn--equip");
+
+            var btnLbl = new Label(unlocked ? (isCurrent ? "CONTINUE RACE" : "RACE CIRCUIT") : $"BEAT LV {i} TO UNLOCK")
+            {
+                pickingMode = PickingMode.Ignore
+            };
+            btnLbl.AddToClassList("shop-action-label");
+            btn.Add(btnLbl);
+
+            int capturedLevel = i;
+            btn.SetEnabled(unlocked);
+            btn.clicked += () =>
+            {
+                PlayClick();
+                CloseAllModals();
+                LevelSelected?.Invoke(capturedLevel);
+            };
+            card.Add(btn);
+            levelsItemsContainer.Add(card);
+        }
+    }
+
+    VisualElement BuildCarCard(PortalEconomyManager.CarSpec car, int carIndex)
     {
         bool owned = economy.IsCarOwned(car.id);
         bool equipped = economy.SelectedCarId == car.id;
@@ -469,7 +605,15 @@ public class PortalOverlayController : MonoBehaviour
 
         var previewBox = new VisualElement();
         previewBox.AddToClassList("shop-preview-box");
-        if (carPreviewTexture != null)
+        Sprite uniqueSpr = (carSprites != null && carIndex >= 0 && carIndex < carSprites.Length) ? carSprites[carIndex] : null;
+        if (uniqueSpr != null)
+        {
+            var img = new Image { sprite = uniqueSpr, scaleMode = ScaleMode.ScaleToFit };
+            img.AddToClassList("shop-car-preview");
+            img.tintColor = Color.white; // Unique full-color sprite — no monochrome recolor needed!
+            previewBox.Add(img);
+        }
+        else if (carPreviewTexture != null)
         {
             var img = new Image { image = carPreviewTexture, scaleMode = ScaleMode.ScaleToFit };
             img.AddToClassList("shop-car-preview");
@@ -772,5 +916,65 @@ public class PortalOverlayController : MonoBehaviour
         if (finishSurveyBtn != null) finishSurveyBtn.style.display = DisplayStyle.None;
         RefreshAllDisplays();
         ShowToast(reward > 0 ? $"THANKS! +{reward} BONUS COINS!" : "FEEDBACK SENT — THANK YOU!");
+    }
+
+    /// <summary>Themes all Portal UI bars, coin pills, modals, and reward docks to match the equipped theme.</summary>
+    public void ApplyThemePalette(Color accentPrimary, Color accentSecondary, Color surfaceBg, bool isDefaultTheme)
+    {
+        if (root == null) return;
+
+        Color primary = isDefaultTheme ? new Color(0.961f, 0.769f, 0f, 1f) : accentPrimary;
+        Color secondary = isDefaultTheme ? new Color(0f, 0.898f, 1f, 1f) : accentSecondary;
+        Color modalBg = isDefaultTheme
+            ? new Color(0.067f, 0.086f, 0.133f, 1f)
+            : new Color(Mathf.Clamp01(surfaceBg.r * 1.15f), Mathf.Clamp01(surfaceBg.g * 1.15f), Mathf.Clamp01(surfaceBg.b * 1.15f), 0.98f);
+
+        foreach (var modal in root.Query<VisualElement>(className: "portal-modal").ToList())
+        {
+            modal.style.backgroundColor = modalBg;
+            SetBorderColor(modal, primary);
+        }
+
+        foreach (var title in root.Query<Label>(className: "portal-modal-title").ToList())
+            title.style.color = primary;
+
+        foreach (var pill in root.Query<VisualElement>(className: "coin-pill").ToList())
+            SetBorderColor(pill, primary);
+
+        foreach (var val in root.Query<Label>(className: "coin-value").ToList())
+            val.style.color = primary;
+
+        foreach (var dot in root.Query<VisualElement>(className: "coin-dot").ToList())
+            dot.style.backgroundColor = primary;
+
+        if (openGarageBtn != null)
+        {
+            SetBorderColor(openGarageBtn, primary);
+            var lbl = openGarageBtn.Q<Label>();
+            if (lbl != null) lbl.style.color = primary;
+        }
+        if (openSurveyBtn != null)
+        {
+            SetBorderColor(openSurveyBtn, secondary);
+            if (surveyBtnLabel != null) surveyBtnLabel.style.color = secondary;
+        }
+
+        var dockCard = root.Q<VisualElement>(className: "reward-dock-card");
+        if (dockCard != null)
+        {
+            dockCard.style.backgroundColor = modalBg;
+            SetBorderColor(dockCard, primary);
+        }
+        if (rewardEarnedLabel != null) rewardEarnedLabel.style.color = primary;
+        if (doubleCoinsAdBtn != null) doubleCoinsAdBtn.style.backgroundColor = secondary;
+    }
+
+    static void SetBorderColor(VisualElement el, Color col)
+    {
+        if (el == null) return;
+        el.style.borderTopColor = col;
+        el.style.borderRightColor = col;
+        el.style.borderBottomColor = col;
+        el.style.borderLeftColor = col;
     }
 }

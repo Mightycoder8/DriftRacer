@@ -22,10 +22,15 @@ public class PortalGameBridge : MonoBehaviour
     public PlayerSurveyManager surveyManager;
     public PortalOverlayController portalUI;
 
+    [Header("Unique Car Sprites (Matches PortalEconomyManager.Cars order)")]
+    public Sprite[] carSprites;
+
     [Header("Web Portal Rules")]
     public bool hideExitButtonOnWebGL = true;
 
     private bool initialized;
+    private bool hidFinishBackdropForModal;
+    private bool hidRewardDockForModal;
 
     void Awake()
     {
@@ -54,6 +59,7 @@ public class PortalGameBridge : MonoBehaviour
         if (portalUI != null)
         {
             portalUI.CarOrThemeChanged += ApplyEquippedCarAndTheme;
+            portalUI.LevelSelected += HandleLevelSelected;
             portalUI.ModalOpenStateChanged += HandleModalOpenChanged;
         }
     }
@@ -69,6 +75,7 @@ public class PortalGameBridge : MonoBehaviour
         if (portalUI != null)
         {
             portalUI.CarOrThemeChanged -= ApplyEquippedCarAndTheme;
+            portalUI.LevelSelected -= HandleLevelSelected;
             portalUI.ModalOpenStateChanged -= HandleModalOpenChanged;
         }
     }
@@ -76,9 +83,10 @@ public class PortalGameBridge : MonoBehaviour
     void Start()
     {
         if (portalUI != null)
-            portalUI.Initialize(economy, adManager, surveyManager, raceAudio);
+            portalUI.Initialize(economy, adManager, surveyManager, raceAudio, trackGenerator);
 
         ApplyEquippedCarAndTheme();
+        MarkBaseUIHasPortalOverlay();
         HideDeadWebGLExitButtonIfNeeded();
 
         // Sync initial bar visibility (hidden if direct #c=... challenge launched immediately)
@@ -106,16 +114,32 @@ public class PortalGameBridge : MonoBehaviour
         }
     }
 
+    void MarkBaseUIHasPortalOverlay()
+    {
+        if (baseUI == null) return;
+        var baseDoc = baseUI.GetComponent<UIDocument>();
+        var screenRoot = baseDoc != null && baseDoc.rootVisualElement != null
+            ? baseDoc.rootVisualElement.Q<VisualElement>("screen-root")
+            : null;
+        if (screenRoot != null)
+            screenRoot.AddToClassList("has-portal-overlay");
+    }
+
     void HideDeadWebGLExitButtonIfNeeded()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (!hideExitButtonOnWebGL || baseUI == null) return;
         var baseDoc = baseUI.GetComponent<UIDocument>();
-        var exitBtn = baseDoc != null && baseDoc.rootVisualElement != null
-            ? baseDoc.rootVisualElement.Q<Button>("exit-btn")
-            : null;
+        var rootEl = baseDoc != null ? baseDoc.rootVisualElement : null;
+        if (rootEl == null) return;
+
+        var exitBtn = rootEl.Q<Button>("exit-btn");
         if (exitBtn != null)
             exitBtn.style.display = DisplayStyle.None;
+
+        var soundBtn = rootEl.Q<Button>("sound-btn");
+        if (soundBtn != null)
+            soundBtn.AddToClassList("sound-btn--full");
 #endif
     }
 
@@ -123,12 +147,87 @@ public class PortalGameBridge : MonoBehaviour
     {
         if (raceManager != null)
             raceManager.blockShortcuts = anyModalOpen;
+
+        // Prevent Survey/Shop/Ad modals from ever stacking awkwardly on top of the FINISHED card or Reward Dock
+        if (baseUI != null)
+        {
+            var baseDoc = baseUI.GetComponent<UIDocument>();
+            var finishBackdrop = baseDoc != null && baseDoc.rootVisualElement != null
+                ? baseDoc.rootVisualElement.Q<VisualElement>("finish-backdrop")
+                : null;
+            if (finishBackdrop != null)
+            {
+                if (anyModalOpen && finishBackdrop.style.display == DisplayStyle.Flex)
+                {
+                    finishBackdrop.style.visibility = Visibility.Hidden;
+                    hidFinishBackdropForModal = true;
+                }
+                else if (!anyModalOpen && hidFinishBackdropForModal)
+                {
+                    finishBackdrop.style.visibility = Visibility.Visible;
+                    hidFinishBackdropForModal = false;
+                }
+            }
+        }
+
+        if (portalUI != null)
+        {
+            var portalDoc = portalUI.GetComponent<UIDocument>();
+            var dock = portalDoc != null && portalDoc.rootVisualElement != null
+                ? portalDoc.rootVisualElement.Q<VisualElement>("finish-reward-dock")
+                : null;
+            if (dock != null)
+            {
+                if (anyModalOpen && dock.style.display == DisplayStyle.Flex)
+                {
+                    dock.style.visibility = Visibility.Hidden;
+                    hidRewardDockForModal = true;
+                }
+                else if (!anyModalOpen && hidRewardDockForModal)
+                {
+                    dock.style.visibility = Visibility.Visible;
+                    hidRewardDockForModal = false;
+                }
+            }
+        }
+    }
+
+    void HandleLevelSelected(int levelIndex)
+    {
+        if (portalUI != null)
+        {
+            portalUI.SetHomeBarVisible(false);
+            portalUI.HideFinishRewardDock();
+            portalUI.CloseAllModals();
+        }
+        if (baseUI != null)
+            baseUI.ShowRaceHUD();
+        if (raceManager != null)
+        {
+            raceManager.enabled = true;
+            raceManager.StartSpecificLevel(levelIndex);
+        }
     }
 
     void HandleRaceStarted()
     {
+        hidFinishBackdropForModal = false;
+        hidRewardDockForModal = false;
+        if (baseUI != null)
+        {
+            var baseDoc = baseUI.GetComponent<UIDocument>();
+            var finishBackdrop = baseDoc != null && baseDoc.rootVisualElement != null
+                ? baseDoc.rootVisualElement.Q<VisualElement>("finish-backdrop")
+                : null;
+            if (finishBackdrop != null) finishBackdrop.style.visibility = Visibility.Visible;
+        }
         if (portalUI != null)
         {
+            var portalDoc = portalUI.GetComponent<UIDocument>();
+            var dock = portalDoc != null && portalDoc.rootVisualElement != null
+                ? portalDoc.rootVisualElement.Q<VisualElement>("finish-reward-dock")
+                : null;
+            if (dock != null) dock.style.visibility = Visibility.Visible;
             portalUI.SetHomeBarVisible(false);
             portalUI.HideFinishRewardDock();
             portalUI.CloseAllModals();
@@ -139,6 +238,8 @@ public class PortalGameBridge : MonoBehaviour
 
     void HandleReturnedHome()
     {
+        hidFinishBackdropForModal = false;
+        hidRewardDockForModal = false;
         if (portalUI != null)
         {
             portalUI.HideFinishRewardDock();
@@ -146,6 +247,13 @@ public class PortalGameBridge : MonoBehaviour
         }
         if (adManager != null)
             adManager.NotifyGameplayStop();
+
+        // Auto-prompt the quick survey cleanly on Home after 2+ completed races (never covering the FINISHED card!)
+        if (surveyManager != null && economy != null && portalUI != null
+            && surveyManager.ShouldAutoPrompt(economy.TotalRacesPlayed))
+        {
+            portalUI.OpenSurveyModal();
+        }
     }
 
     void HandleRaceCompleted(RaceManager.RaceFinishSummary summary)
@@ -170,14 +278,6 @@ public class PortalGameBridge : MonoBehaviour
             portalUI.ShowFinishRewardDock(breakdown);
         }
 
-        // Auto-prompt quick 5-second feedback survey once after 2 completed races
-        if (!summary.isTutorial && surveyManager != null && economy != null && portalUI != null
-            && surveyManager.ShouldAutoPrompt(economy.TotalRacesPlayed))
-        {
-            portalUI.OpenSurveyModal();
-            return;
-        }
-
         // Respectful mid-roll ad pacing between races (never on tutorial)
         if (!summary.isTutorial && adManager != null && adManager.ShouldTriggerMidrollAfterRace())
         {
@@ -189,8 +289,17 @@ public class PortalGameBridge : MonoBehaviour
     {
         if (economy == null) return;
 
-        // 1. Apply equipped car livery & real arcade handling stats
+        // 1. Apply equipped car unique sprite & real arcade handling stats
         var carSpec = economy.GetSelectedCar();
+        int carIndex = 0;
+        for (int i = 0; i < economy.Cars.Length; i++)
+        {
+            if (economy.Cars[i].id == carSpec.id) { carIndex = i; break; }
+        }
+        Sprite uniqueCarSprite = (carSprites != null && carIndex >= 0 && carIndex < carSprites.Length)
+            ? carSprites[carIndex]
+            : null;
+
         if (carController != null)
         {
             carController.maxSpeed = carSpec.maxSpeed;
@@ -200,7 +309,24 @@ public class PortalGameBridge : MonoBehaviour
             carController.racingLineColor = carSpec.trailColor;
 
             var sr = carController.GetComponent<SpriteRenderer>();
-            if (sr != null) sr.color = carSpec.bodyTint;
+            if (sr != null)
+            {
+                if (uniqueCarSprite != null)
+                {
+                    sr.sprite = uniqueCarSprite;
+                    sr.color = Color.white;
+                }
+                else
+                {
+                    sr.color = carSpec.bodyTint;
+                }
+            }
+        }
+
+        if (raceManager != null && raceManager.ghostRunner != null && raceManager.ghostRunner.ghostVisual != null && uniqueCarSprite != null)
+        {
+            var gsr = raceManager.ghostRunner.ghostVisual.GetComponentInChildren<SpriteRenderer>();
+            if (gsr != null) gsr.sprite = uniqueCarSprite;
         }
 
         if (arcadeJuice != null)
@@ -210,7 +336,7 @@ public class PortalGameBridge : MonoBehaviour
             arcadeJuice.normalTrailColor = carSpec.trailColor;
         }
 
-        // Tint Home screen hero car to match equipped car too!
+        // Tint Home screen hero car to match equipped car livery
         if (baseUI != null)
         {
             var baseDoc = baseUI.GetComponent<UIDocument>();
@@ -221,8 +347,15 @@ public class PortalGameBridge : MonoBehaviour
                 homeCar.tintColor = carSpec.bodyTint;
         }
 
-        // 2. Apply equipped circuit theme to Camera + TrackGenerator
+        // 2. Apply equipped circuit theme to Camera, TrackGenerator AND all UI (Base + Portal)!
         var theme = economy.GetSelectedTheme();
+        bool isDefaultTheme = theme.id == "midnight";
+
+        if (baseUI != null)
+            baseUI.ApplyThemePalette(theme.previewSwatchA, theme.previewSwatchB, theme.backdropColor, isDefaultTheme);
+        if (portalUI != null)
+            portalUI.ApplyThemePalette(theme.previewSwatchA, theme.previewSwatchB, theme.backdropColor, isDefaultTheme);
+
         if (cameraFollow != null)
         {
             cameraFollow.backgroundColor = theme.backdropColor;
@@ -232,6 +365,8 @@ public class PortalGameBridge : MonoBehaviour
 
         if (trackGenerator != null)
         {
+            // Keep campaign biome variety on the default free theme; purchased themes override every track!
+            trackGenerator.useLevelBiomePalette = isDefaultTheme;
             trackGenerator.roadColor = theme.roadColor;
             trackGenerator.curbPrimary = theme.curbPrimary;
             trackGenerator.curbSecondary = theme.curbSecondary;
