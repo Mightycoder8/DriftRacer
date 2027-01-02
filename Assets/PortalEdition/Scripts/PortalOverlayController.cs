@@ -18,6 +18,8 @@ public class PortalOverlayController : MonoBehaviour
 
     public event Action CarOrThemeChanged;
     public event Action<int> LevelSelected;
+    public event Action DailyTrackRequested;
+    public event Action ResetSaveRequested;
     public event Action<bool> ModalOpenStateChanged;
 
     private UIDocument uiDoc;
@@ -26,8 +28,10 @@ public class PortalOverlayController : MonoBehaviour
     private VisualElement homeBar;
     private VisualElement finishRewardDock;
     private VisualElement shopBackdrop;
+    private ScrollView shopScroll;
     private VisualElement shopItemsContainer;
     private VisualElement levelsBackdrop;
+    private ScrollView levelsScroll;
     private VisualElement levelsItemsContainer;
     private VisualElement dailyBackdrop;
     private VisualElement dailyDaysRow;
@@ -37,6 +41,7 @@ public class PortalOverlayController : MonoBehaviour
 
     private Label homeCoinLabel;
     private Label shopCoinLabel;
+    private Label dailyTrackBtnLabel;
     private Label dailyBtnLabel;
     private Label surveyBtnLabel;
     private Label rewardEarnedLabel;
@@ -49,9 +54,11 @@ public class PortalOverlayController : MonoBehaviour
     private Label adSubLabel;
     private Label adTimerLabel;
     private Label portalToastLabel;
+    private Label resetSaveLabel;
 
     private TextField surveyCommentInput;
 
+    private Button openDailyTrackBtn;
     private Button openLevelsBtn;
     private Button openGarageBtn;
     private Button openDailyBtn;
@@ -61,6 +68,7 @@ public class PortalOverlayController : MonoBehaviour
     private Button shopFreeCoinsBtn;
     private Button shopCloseBtn;
     private Button levelsCloseBtn;
+    private Button resetSaveBtn;
     private Button tabCarsBtn;
     private Button tabThemesBtn;
     private Button dailyCloseBtn;
@@ -84,6 +92,7 @@ public class PortalOverlayController : MonoBehaviour
     private int lastRaceCoinsEarned;
     private bool lastRaceCoinsDoubled;
     private float toastTimer;
+    private float resetConfirmTimer;
     private int lastScreenW;
     private int lastScreenH;
     private Rect lastSafeArea;
@@ -170,6 +179,13 @@ public class PortalOverlayController : MonoBehaviour
             if (toastTimer <= 0f && portalToast != null)
                 portalToast.style.display = DisplayStyle.None;
         }
+
+        if (resetConfirmTimer > 0f)
+        {
+            resetConfirmTimer -= Time.unscaledDeltaTime;
+            if (resetConfirmTimer <= 0f)
+                ResetSaveConfirmVisual();
+        }
     }
 
     void UpdateResponsiveClass(bool force)
@@ -212,9 +228,13 @@ public class PortalOverlayController : MonoBehaviour
         homeBar = root.Q<VisualElement>("portal-home-bar");
         finishRewardDock = root.Q<VisualElement>("finish-reward-dock");
         shopBackdrop = root.Q<VisualElement>("shop-backdrop");
+        shopScroll = root.Q<ScrollView>("shop-list-scroll");
         shopItemsContainer = root.Q<VisualElement>("shop-items-container");
         levelsBackdrop = root.Q<VisualElement>("levels-backdrop");
+        levelsScroll = root.Q<ScrollView>("levels-list-scroll");
         levelsItemsContainer = root.Q<VisualElement>("levels-items-container");
+        ConfigureScrollView(shopScroll);
+        ConfigureScrollView(levelsScroll);
         dailyBackdrop = root.Q<VisualElement>("daily-backdrop");
         dailyDaysRow = root.Q<VisualElement>("daily-days-row");
         surveyBackdrop = root.Q<VisualElement>("survey-backdrop");
@@ -223,6 +243,7 @@ public class PortalOverlayController : MonoBehaviour
 
         homeCoinLabel = root.Q<Label>("home-coin-label");
         shopCoinLabel = root.Q<Label>("shop-coin-label");
+        dailyTrackBtnLabel = root.Q<Label>("daily-track-btn-label");
         dailyBtnLabel = root.Q<Label>("daily-btn-label");
         surveyBtnLabel = root.Q<Label>("survey-btn-label");
         rewardEarnedLabel = root.Q<Label>("reward-earned-label");
@@ -235,9 +256,11 @@ public class PortalOverlayController : MonoBehaviour
         adSubLabel = root.Q<Label>("ad-sub-label");
         adTimerLabel = root.Q<Label>("ad-timer-label");
         portalToastLabel = root.Q<Label>("portal-toast-label");
+        resetSaveLabel = root.Q<Label>("reset-save-label");
 
         surveyCommentInput = root.Q<TextField>("survey-comment-input");
 
+        openDailyTrackBtn = root.Q<Button>("open-daily-track-btn");
         openLevelsBtn = root.Q<Button>("open-levels-btn");
         openGarageBtn = root.Q<Button>("open-garage-btn");
         openDailyBtn = root.Q<Button>("open-daily-btn");
@@ -247,6 +270,7 @@ public class PortalOverlayController : MonoBehaviour
         shopFreeCoinsBtn = root.Q<Button>("shop-free-coins-btn");
         shopCloseBtn = root.Q<Button>("shop-close-btn");
         levelsCloseBtn = root.Q<Button>("levels-close-btn");
+        resetSaveBtn = root.Q<Button>("reset-save-btn");
         tabCarsBtn = root.Q<Button>("tab-cars-btn");
         tabThemesBtn = root.Q<Button>("tab-themes-btn");
         dailyCloseBtn = root.Q<Button>("daily-close-btn");
@@ -266,6 +290,27 @@ public class PortalOverlayController : MonoBehaviour
         RegisterChip("chip-controls", "Controls & Feel");
     }
 
+    void ConfigureScrollView(ScrollView sv)
+    {
+        if (sv == null) return;
+        sv.mode = ScrollViewMode.Vertical;
+        sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        sv.verticalScrollerVisibility = ScrollerVisibility.Auto;
+        sv.touchScrollBehavior = ScrollView.TouchScrollBehavior.Elastic;
+        sv.mouseWheelScrollSize = 42f;
+        sv.style.overflow = Overflow.Hidden;
+        sv.style.flexGrow = 1;
+        sv.style.flexShrink = 1;
+        sv.style.minHeight = 0;
+        if (sv.contentViewport != null)
+        {
+            sv.contentViewport.style.overflow = Overflow.Hidden;
+            sv.contentViewport.style.flexGrow = 1;
+            sv.contentViewport.style.flexShrink = 1;
+            sv.contentViewport.style.minHeight = 0;
+        }
+    }
+
     void RegisterChip(string elementName, string tag)
     {
         var btn = root.Q<Button>(elementName);
@@ -275,6 +320,7 @@ public class PortalOverlayController : MonoBehaviour
     void BindEvents()
     {
         if (eventsBound) return;
+        if (openDailyTrackBtn != null) openDailyTrackBtn.clicked += OnDailyTrackClicked;
         if (openLevelsBtn != null) openLevelsBtn.clicked += OpenLevelsModal;
         if (openGarageBtn != null) openGarageBtn.clicked += OpenShop;
         if (openDailyBtn != null) openDailyBtn.clicked += OpenDailyModal;
@@ -284,6 +330,7 @@ public class PortalOverlayController : MonoBehaviour
         if (shopFreeCoinsBtn != null) shopFreeCoinsBtn.clicked += OnShopFreeCoinsAdClicked;
         if (shopCloseBtn != null) shopCloseBtn.clicked += CloseAllModals;
         if (levelsCloseBtn != null) levelsCloseBtn.clicked += CloseAllModals;
+        if (resetSaveBtn != null) resetSaveBtn.clicked += OnResetSaveClicked;
         if (tabCarsBtn != null) tabCarsBtn.clicked += SelectCarsTab;
         if (tabThemesBtn != null) tabThemesBtn.clicked += SelectThemesTab;
         if (dailyCloseBtn != null) dailyCloseBtn.clicked += CloseAllModals;
@@ -310,6 +357,7 @@ public class PortalOverlayController : MonoBehaviour
     void UnbindEvents()
     {
         if (!eventsBound) return;
+        if (openDailyTrackBtn != null) openDailyTrackBtn.clicked -= OnDailyTrackClicked;
         if (openLevelsBtn != null) openLevelsBtn.clicked -= OpenLevelsModal;
         if (openGarageBtn != null) openGarageBtn.clicked -= OpenShop;
         if (openDailyBtn != null) openDailyBtn.clicked -= OpenDailyModal;
@@ -319,6 +367,7 @@ public class PortalOverlayController : MonoBehaviour
         if (shopFreeCoinsBtn != null) shopFreeCoinsBtn.clicked -= OnShopFreeCoinsAdClicked;
         if (shopCloseBtn != null) shopCloseBtn.clicked -= CloseAllModals;
         if (levelsCloseBtn != null) levelsCloseBtn.clicked -= CloseAllModals;
+        if (resetSaveBtn != null) resetSaveBtn.clicked -= OnResetSaveClicked;
         if (tabCarsBtn != null) tabCarsBtn.clicked -= SelectCarsTab;
         if (tabThemesBtn != null) tabThemesBtn.clicked -= SelectThemesTab;
         if (dailyCloseBtn != null) dailyCloseBtn.clicked -= CloseAllModals;
@@ -379,12 +428,46 @@ public class PortalOverlayController : MonoBehaviour
             finishRewardDock.style.display = DisplayStyle.None;
     }
 
+    void OnDailyTrackClicked()
+    {
+        PlayClick();
+        CloseAllModals();
+        DailyTrackRequested?.Invoke();
+    }
+
+    void OnResetSaveClicked()
+    {
+        PlayClick();
+        if (resetConfirmTimer <= 0f)
+        {
+            resetConfirmTimer = 4.0f;
+            if (resetSaveBtn != null) resetSaveBtn.EnableInClassList("reset-save-btn--confirm", true);
+            if (resetSaveLabel != null) resetSaveLabel.text = "CLICK AGAIN TO CONFIRM RESET";
+            return;
+        }
+
+        resetConfirmTimer = 0f;
+        ResetSaveConfirmVisual();
+        CloseAllModals();
+        ResetSaveRequested?.Invoke();
+        ShowToast("ALL SAVE DATA RESET TO LEVEL 1!");
+    }
+
+    void ResetSaveConfirmVisual()
+    {
+        if (resetSaveBtn != null) resetSaveBtn.EnableInClassList("reset-save-btn--confirm", false);
+        if (resetSaveLabel != null) resetSaveLabel.text = "RESET SAVE DATA";
+    }
+
     public void OpenLevelsModal()
     {
         PlayClick();
         CloseAllModals();
+        resetConfirmTimer = 0f;
+        ResetSaveConfirmVisual();
         if (levelsBackdrop != null) levelsBackdrop.style.display = DisplayStyle.Flex;
         RebuildLevelsList();
+        if (levelsScroll != null) levelsScroll.scrollOffset = Vector2.zero;
         NotifyModalState();
     }
 
@@ -394,6 +477,7 @@ public class PortalOverlayController : MonoBehaviour
         CloseAllModals();
         if (shopBackdrop != null) shopBackdrop.style.display = DisplayStyle.Flex;
         RebuildShopList();
+        if (shopScroll != null) shopScroll.scrollOffset = Vector2.zero;
         NotifyModalState();
     }
 
@@ -464,6 +548,9 @@ public class PortalOverlayController : MonoBehaviour
         bool canDaily = economy.CanClaimDailyReward();
         if (openDailyBtn != null) openDailyBtn.EnableInClassList("portal-bar-btn--pulse", canDaily);
         if (dailyBtnLabel != null) dailyBtnLabel.text = canDaily ? "DAILY READY!" : "DAILY";
+
+        bool dailyTrackDone = economy.IsDailyTrackCompletedToday();
+        if (dailyTrackBtnLabel != null) dailyTrackBtnLabel.text = dailyTrackDone ? "DAILY TRACK ✓" : "DAILY TRACK · 2X";
 
         bool surveyDone = surveyManager != null && surveyManager.HasSubmittedSurvey;
         if (surveyBtnLabel != null) surveyBtnLabel.text = surveyDone ? "FEEDBACK" : "SURVEY +200";
@@ -949,14 +1036,18 @@ public class PortalOverlayController : MonoBehaviour
 
         if (openGarageBtn != null)
         {
+            openGarageBtn.style.backgroundColor = primary;
             SetBorderColor(openGarageBtn, primary);
-            var lbl = openGarageBtn.Q<Label>();
-            if (lbl != null) lbl.style.color = primary;
         }
         if (openSurveyBtn != null)
         {
             SetBorderColor(openSurveyBtn, secondary);
             if (surveyBtnLabel != null) surveyBtnLabel.style.color = secondary;
+        }
+        if (openDailyTrackBtn != null)
+        {
+            SetBorderColor(openDailyTrackBtn, secondary);
+            if (dailyTrackBtnLabel != null) dailyTrackBtnLabel.style.color = secondary;
         }
 
         var dockCard = root.Q<VisualElement>(className: "reward-dock-card");

@@ -2,29 +2,37 @@
     <Style src="project://database/Assets/PortalEdition/UI/PortalOverlay.uss" />
 
     <ui:VisualElement name="portal-root" class="portal-root" picking-mode="Ignore">
-        <!-- HOME TOP BAR: Coins + Garage + Daily + Feedback (hidden while racing) -->
+        <!-- HOME PORTAL HUD: Bold Top-Right Wallet/Rewards + Prominent Bottom-Right Garage/Daily/Levels Dock -->
         <ui:VisualElement name="portal-home-bar" class="portal-home-bar" picking-mode="Ignore">
-            <ui:VisualElement class="coin-pill" picking-mode="Ignore">
-                <ui:VisualElement class="coin-dot" picking-mode="Ignore" />
-                <ui:Label name="home-coin-label" text="100" class="coin-value" picking-mode="Ignore" />
-                <ui:Label text="COINS" class="coin-unit" picking-mode="Ignore" />
+            <ui:VisualElement class="portal-top-strip" picking-mode="Ignore">
+                <ui:VisualElement class="coin-pill" picking-mode="Ignore">
+                    <ui:VisualElement class="coin-dot" picking-mode="Ignore" />
+                    <ui:Label name="home-coin-label" text="100" class="coin-value" picking-mode="Ignore" />
+                    <ui:Label text="COINS" class="coin-unit" picking-mode="Ignore" />
+                </ui:VisualElement>
+
+                <ui:Button name="open-daily-btn" class="portal-bar-btn portal-bar-btn--daily">
+                    <ui:Label name="daily-btn-label" text="DAILY REWARD" class="portal-bar-btn-label" picking-mode="Ignore" />
+                </ui:Button>
+
+                <ui:Button name="open-survey-btn" class="portal-bar-btn portal-bar-btn--cyan">
+                    <ui:Label name="survey-btn-label" text="SURVEY +200" class="portal-bar-btn-label" picking-mode="Ignore" />
+                </ui:Button>
             </ui:VisualElement>
 
-            <ui:Button name="open-levels-btn" class="portal-bar-btn">
-                <ui:Label text="LEVELS" class="portal-bar-btn-label" picking-mode="Ignore" />
-            </ui:Button>
+            <ui:VisualElement class="portal-action-dock" picking-mode="Ignore">
+                <ui:Button name="open-daily-track-btn" class="portal-dock-btn portal-dock-btn--cyan">
+                    <ui:Label name="daily-track-btn-label" text="DAILY TRACK · 2X" class="portal-dock-label" picking-mode="Ignore" />
+                </ui:Button>
 
-            <ui:Button name="open-garage-btn" class="portal-bar-btn portal-bar-btn--gold">
-                <ui:Label text="GARAGE &amp; THEMES" class="portal-bar-btn-label" picking-mode="Ignore" />
-            </ui:Button>
+                <ui:Button name="open-levels-btn" class="portal-dock-btn portal-dock-btn--dark">
+                    <ui:Label text="LEVELS" class="portal-dock-label" picking-mode="Ignore" />
+                </ui:Button>
 
-            <ui:Button name="open-daily-btn" class="portal-bar-btn">
-                <ui:Label name="daily-btn-label" text="DAILY REWARD" class="portal-bar-btn-label" picking-mode="Ignore" />
-            </ui:Button>
-
-            <ui:Button name="open-survey-btn" class="portal-bar-btn portal-bar-btn--cyan">
-                <ui:Label name="survey-btn-label" text="SURVEY +200" class="portal-bar-btn-label" picking-mode="Ignore" />
-            </ui:Button>
+                <ui:Button name="open-garage-btn" class="portal-dock-btn portal-dock-btn--gold">
+                    <ui:Label text="GARAGE &amp; THEMES" class="portal-dock-label" picking-mode="Ignore" />
+                </ui:Button>
+            </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- POST-RACE COIN PAYOUT & 2X AD REWARD DOCK (anchored below Finish modal) -->
@@ -94,6 +102,12 @@
                 <ui:ScrollView name="levels-list-scroll" class="shop-scroll">
                     <ui:VisualElement name="levels-items-container" class="shop-items-grid" />
                 </ui:ScrollView>
+
+                <ui:VisualElement class="levels-footer-row">
+                    <ui:Button name="reset-save-btn" class="reset-save-btn">
+                        <ui:Label name="reset-save-label" text="RESET SAVE DATA" class="reset-save-label" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

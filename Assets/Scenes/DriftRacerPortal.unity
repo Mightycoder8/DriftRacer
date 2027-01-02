@@ -265,6 +265,8 @@ MonoBehaviour:
   sfxVolume: 0.8
   engineVolume: 0.16
   driftVolume: 0.12
+  musicVolume: 0.28
+  enableDynamicMusic: 1
   countdownBeepClip: {fileID: 0}
   goChimeClip: {fileID: 0}
   splitAheadClip: {fileID: 0}
@@ -274,6 +276,11 @@ MonoBehaviour:
   uiClickClip: {fileID: 0}
   wallBumpClip: {fileID: 0}
   boostClip: {fileID: 0}
+  lapCompleteClip: {fileID: 0}
+  finalLapClip: {fileID: 0}
+  crowdCheerClip: {fileID: 0}
+  crowdBooClip: {fileID: 0}
+  waterSplashClip: {fileID: 0}
 --- !u!1 &189207617
 GameObject:
   m_ObjectHideFlags: 0
@@ -305,14 +312,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   startFinishSprite: {fileID: 0}
   trackScale: 2.2
+  trackSizeMultiplier: 1.22
   trackWidth: 6
+  minFlowTrackWidth: 6.55
   smoothnessPerSegment: 14
   roadColor: {r: 0.13725491, g: 0.15686275, b: 0.2, a: 1}
   curbPrimary: {r: 0.8509804, g: 0.16862746, b: 0.16862746, a: 1}
   curbSecondary: {r: 0.95686275, g: 0.9647059, b: 0.972549, a: 1}
   curbWidth: 0.56
   curbDashLength: 3
+  spawnBoostPads: 1
+  spawnDriftZones: 1
+  useLevelBiomePalette: 1
   spawnAtmosphereProps: 1
+  spawnCrowdAndGrandstands: 1
   runoffColor: {r: 0.075, g: 0.102, b: 0.165, a: 1}
   arenaGridColor: {r: 0.15, g: 0.2, b: 0.3, a: 0.24}
   playerCar: {fileID: 1510733402}
@@ -321,8 +334,8 @@ MonoBehaviour:
   silverMultiplier: 1.12
   bronzeMultiplier: 1.24
   cornerSlowdownWeight: 1.6
-  fallbackMaxSpeed: 16
-  fallbackAcceleration: 20
+  fallbackMaxSpeed: 19
+  fallbackAcceleration: 32
 --- !u!4 &189207619
 Transform:
   m_ObjectHideFlags: 0
@@ -494,8 +507,10 @@ MonoBehaviour:
   lookAheadDistance: 2.8
   minZoom: 12
   maxZoom: 15
-  maxSpeedForZoom: 16
+  maxSpeedForZoom: 19
   zoomSmoothSpeed: 3.2
+  driftFocusZoomPull: 0.75
+  boostZoomKick: 0.95
 --- !u!1 &619394800
 GameObject:
   m_ObjectHideFlags: 0
@@ -626,6 +641,7 @@ MonoBehaviour:
   stuckSpeedThreshold: 0.6
   stuckDelaySeconds: 5
   holdToRestartDuration: 0.65
+  blockShortcuts: 0
 --- !u!4 &1052079286
 Transform:
   m_ObjectHideFlags: 0
@@ -657,6 +673,8 @@ MonoBehaviour:
   ghostVisual: {fileID: 1545543737}
   sampleInterval: 0.05
   ghostTint: {r: 0, g: 0.8980392, b: 1, a: 0.42}
+  goldGhostTint: {r: 0.961, g: 0.769, b: 0, a: 0.46}
+  rivalGhostTint: {r: 1, g: 0.22, b: 0.58, a: 0.56}
   ghostAlpha: 0.42
 --- !u!1 &1510733398
 GameObject:
@@ -756,7 +774,7 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.70, y: 1.40}
+  m_Size: {x: 0.7, y: 1.4}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -790,16 +808,24 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   autoAccelerate: 0
-  acceleration: 20
-  maxSpeed: 16
-  turnSpeed: 150
-  steerSmoothness: 9.5
+  acceleration: 32
+  maxSpeed: 19
+  turnSpeed: 176
+  steerSmoothness: 11.5
+  steerReleaseSmoothness: 14.5
+  straightLateralDamp: 13.5
+  cornerLateralDamp: 5.2
+  maxSlipAngleDeg: 30
+  cornerTurnDrag: 0.16
+  cornerSlipScrub: 0.34
+  minCornerSpeedRatio: 0.78
   straightGrip: 0.1
-  cornerDriftGrip: 0.88
+  cornerDriftGrip: 0.86
   skidTrails: []
   rearWheelSpacing: 0.24
   rearWheelOffset: -0.35
   skidSlipThreshold: 2
+  skidTrailLifetime: 4.2
   showCenterRacingLine: 1
   racingLineColor: {r: 0, g: 0.8980392, b: 1, a: 0.82}
   racingLineWidth: 0.16
@@ -875,11 +901,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   raceManager: {fileID: 1052079285}
   raceAudio: {fileID: 61598320}
-  driftChargeTimeForBoost: 0.5
+  driftChargeTimeForBoost: 0.78
   minDriftSpeed: 5
-  boostImpulse: 9.5
-  boostSustainForce: 20.9
-  boostDuration: 0.45
+  minDriftSidewaysSpeed: 2.15
+  boostImpulse: 7.6
+  boostSustainForce: 16
+  boostDuration: 0.46
+  driftZoneChargeMultiplier: 1.45
+  trackBoostScale: 1
+  trackChargeRateScale: 1
+  enableDriftSlowMo: 0
+  driftSlowMoScale: 0.84
+  slowMoEntryDelay: 0.14
+  slowMoInRate: 6.5
+  slowMoOutRate: 10.5
   boostTrail: {fileID: 0}
   normalTrailColor: {r: 0, g: 0.8980392, b: 1, a: 0.82}
   turboTrailColor: {r: 0.9607843, g: 0.76862746, b: 0, a: 1}
@@ -971,7 +1006,7 @@ SpriteRenderer:
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.70, y: 1.40}
+  m_Size: {x: 0.7, y: 1.4}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
@@ -1120,7 +1155,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 85bb6c6ded780460484cf844eba68c60, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  backgroundTexture: {fileID: 2800000, guid: 11a1b2c3d4e540019a01b2c3d4e50001, type: 3}
+  backgroundTexture: {fileID: 2800000, guid: e7b4a910c32d48f691b2c3d4e5009901, type: 3}
   driftCarTexture: {fileID: 2800000, guid: 33a1b2c3d4e540019a01b2c3d4e50002, type: 3}
   soundOnIcon: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50011, type: 3}
   soundMutedIcon: {fileID: 2800000, guid: 22a1b2c3d4e540019a01b2c3d4e50012, type: 3}

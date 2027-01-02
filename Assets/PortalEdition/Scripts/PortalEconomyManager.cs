@@ -64,6 +64,7 @@ public class PortalEconomyManager : MonoBehaviour
     private const string KeyThemeOwnedPrefix = "KXR_Portal_ThemeOwned_";
     private const string KeyDailyLastDate = "KXR_Portal_DailyLastDate";
     private const string KeyDailyStreak = "KXR_Portal_DailyStreak";
+    private const string KeyDailyTrackDoneDate = "KXR_Portal_DailyTrackDoneDate";
     private const string KeyTotalRaces = "KXR_Portal_TotalRaces";
     private const string KeyTotalGolds = "KXR_Portal_TotalGolds";
     private const string KeyMilestonePrefix = "KXR_Portal_Mile_";
@@ -87,6 +88,12 @@ public class PortalEconomyManager : MonoBehaviour
         LoadState();
     }
 
+    public void ReloadStateFromPrefs()
+    {
+        LoadState();
+        EconomyChanged?.Invoke();
+    }
+
     void BuildCatalogs()
     {
         Cars = new[]
@@ -99,12 +106,12 @@ public class PortalEconomyManager : MonoBehaviour
                 price = 0,
                 bodyTint = Color.white, // Uses native sunset-orange & yellow HD sprite
                 trailColor = new Color(0f, 0.898f, 1f, 0.85f),
-                maxSpeed = 16.0f,
-                acceleration = 22.0f,
-                turnSpeed = 150f,
-                cornerDriftGrip = 0.88f,
-                driftChargeTime = 0.72f,
-                boostImpulse = 9.5f,
+                maxSpeed = 19.0f,
+                acceleration = 32.0f,
+                turnSpeed = 176f,
+                cornerDriftGrip = 0.86f,
+                driftChargeTime = 0.78f,
+                boostImpulse = 7.6f,
                 statSpeed = 7, statDrift = 7, statBoost = 7
             },
             new CarSpec
@@ -112,15 +119,15 @@ public class PortalEconomyManager : MonoBehaviour
                 id = "frost_pulse",
                 displayName = "FROST PULSE",
                 archetype = "GRIP SPECIALIST",
-                price = 250,
+                price = 1200,
                 bodyTint = new Color(0.55f, 0.92f, 1.0f, 1f),
                 trailColor = new Color(0.35f, 0.96f, 1f, 0.88f),
-                maxSpeed = 16.3f,
-                acceleration = 24.5f,
-                turnSpeed = 159f,
-                cornerDriftGrip = 0.84f,
-                driftChargeTime = 0.70f,
-                boostImpulse = 9.8f,
+                maxSpeed = 19.5f,
+                acceleration = 33.5f,
+                turnSpeed = 180f,
+                cornerDriftGrip = 0.83f,
+                driftChargeTime = 0.74f,
+                boostImpulse = 7.9f,
                 statSpeed = 8, statDrift = 8, statBoost = 7
             },
             new CarSpec
@@ -128,15 +135,15 @@ public class PortalEconomyManager : MonoBehaviour
                 id = "solar_drift",
                 displayName = "SOLAR DRIFT",
                 archetype = "FAST TURBO CHARGE",
-                price = 500,
+                price = 2800,
                 bodyTint = new Color(1.0f, 0.92f, 0.35f, 1f),
                 trailColor = new Color(0.961f, 0.769f, 0f, 0.90f),
-                maxSpeed = 16.2f,
-                acceleration = 23.0f,
-                turnSpeed = 164f,
-                cornerDriftGrip = 0.91f,
-                driftChargeTime = 0.56f,
-                boostImpulse = 10.6f,
+                maxSpeed = 19.3f,
+                acceleration = 33.0f,
+                turnSpeed = 183f,
+                cornerDriftGrip = 0.90f,
+                driftChargeTime = 0.62f,
+                boostImpulse = 8.4f,
                 statSpeed = 7, statDrift = 10, statBoost = 9
             },
             new CarSpec
@@ -144,15 +151,15 @@ public class PortalEconomyManager : MonoBehaviour
                 id = "venom_v8",
                 displayName = "VENOM V8",
                 archetype = "TOP SPEED BEAST",
-                price = 850,
+                price = 5500,
                 bodyTint = new Color(0.42f, 1.0f, 0.62f, 1f),
                 trailColor = new Color(0.133f, 0.92f, 0.45f, 0.88f),
-                maxSpeed = 17.2f,
-                acceleration = 24.0f,
-                turnSpeed = 154f,
-                cornerDriftGrip = 0.87f,
-                driftChargeTime = 0.66f,
-                boostImpulse = 11.2f,
+                maxSpeed = 20.2f,
+                acceleration = 35.0f,
+                turnSpeed = 178f,
+                cornerDriftGrip = 0.85f,
+                driftChargeTime = 0.72f,
+                boostImpulse = 8.8f,
                 statSpeed = 10, statDrift = 8, statBoost = 9
             },
             new CarSpec
@@ -160,15 +167,15 @@ public class PortalEconomyManager : MonoBehaviour
                 id = "phantom_x",
                 displayName = "PHANTOM X",
                 archetype = "PRO HYPER DRIFT",
-                price = 1400,
+                price = 10000,
                 bodyTint = new Color(1.0f, 0.48f, 0.86f, 1f),
                 trailColor = new Color(1.0f, 0.22f, 0.58f, 0.92f),
-                maxSpeed = 17.5f,
-                acceleration = 25.5f,
-                turnSpeed = 166f,
-                cornerDriftGrip = 0.90f,
-                driftChargeTime = 0.54f,
-                boostImpulse = 11.8f,
+                maxSpeed = 20.8f,
+                acceleration = 36.5f,
+                turnSpeed = 186f,
+                cornerDriftGrip = 0.88f,
+                driftChargeTime = 0.60f,
+                boostImpulse = 9.2f,
                 statSpeed = 10, statDrift = 10, statBoost = 10
             }
         };
@@ -195,7 +202,7 @@ public class PortalEconomyManager : MonoBehaviour
                 id = "neon_tokyo",
                 displayName = "NEON TOKYO",
                 tagline = "CYBER SYNTHWAVE NIGHT",
-                price = 350,
+                price = 1500,
                 backdropColor = new Color(0.039f, 0.024f, 0.110f, 1f),
                 roadColor = new Color(0.102f, 0.090f, 0.180f, 1f),
                 curbPrimary = new Color(1.0f, 0.18f, 0.58f, 1f),
@@ -210,7 +217,7 @@ public class PortalEconomyManager : MonoBehaviour
                 id = "desert_sunset",
                 displayName = "DESERT SUNSET",
                 tagline = "CANYON GOLDEN HOUR",
-                price = 600,
+                price = 3200,
                 backdropColor = new Color(0.165f, 0.078f, 0.090f, 1f),
                 roadColor = new Color(0.196f, 0.153f, 0.165f, 1f),
                 curbPrimary = new Color(0.961f, 0.769f, 0.0f, 1f),
@@ -225,7 +232,7 @@ public class PortalEconomyManager : MonoBehaviour
                 id = "arctic_glacier",
                 displayName = "ARCTIC GLACIER",
                 tagline = "FROSTED ALPINE TRACK",
-                price = 900,
+                price = 5500,
                 backdropColor = new Color(0.031f, 0.114f, 0.169f, 1f),
                 roadColor = new Color(0.125f, 0.204f, 0.267f, 1f),
                 curbPrimary = new Color(0.220f, 0.741f, 0.973f, 1f),
@@ -331,7 +338,13 @@ public class PortalEconomyManager : MonoBehaviour
         return true;
     }
 
-    public RaceRewardBreakdown AwardRaceCoins(bool earnedBronze, bool earnedSilver, bool earnedGold, bool isNewBest, int driftScore, bool isTutorial)
+    public bool IsDailyTrackCompletedToday()
+    {
+        string today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        return PlayerPrefs.GetString(KeyDailyTrackDoneDate, string.Empty) == today;
+    }
+
+    public RaceRewardBreakdown AwardRaceCoins(bool earnedBronze, bool earnedSilver, bool earnedGold, bool isNewBest, int driftScore, bool isTutorial, bool isDailyTrack = false)
     {
         TotalRacesPlayed++;
         PlayerPrefs.SetInt(KeyTotalRaces, TotalRacesPlayed);
@@ -347,13 +360,22 @@ public class PortalEconomyManager : MonoBehaviour
             baseCoins = isTutorial ? 75 : 30,
             medalCoins = isTutorial ? 0 : (earnedGold ? 120 : earnedSilver ? 60 : earnedBronze ? 25 : 0),
             pbCoins = (!isTutorial && isNewBest) ? 50 : 0,
-            driftCoins = Mathf.Clamp(driftScore / 140, 0, 80),
+            driftCoins = Mathf.Clamp(driftScore / 140, 0, 120),
             milestoneCoins = 0,
             milestoneLabel = string.Empty
         };
 
+        // Daily Challenge Track 2x Coin Bounty on first completion each day!
+        if (isDailyTrack && !IsDailyTrackCompletedToday())
+        {
+            PlayerPrefs.SetString(KeyDailyTrackDoneDate, DateTime.UtcNow.ToString("yyyy-MM-dd"));
+            PlayerPrefs.Save();
+            int dailyBonus = Mathf.Max(150, breakdown.baseCoins + breakdown.medalCoins);
+            breakdown.milestoneCoins += dailyBonus;
+            breakdown.milestoneLabel = $"DAILY TRACK BOUNTY (+{dailyBonus})";
+        }
         // Check one-time milestone achievements
-        if (earnedGold && !isTutorial && TryClaimMilestone("first_gold"))
+        else if (earnedGold && !isTutorial && TryClaimMilestone("first_gold"))
         {
             breakdown.milestoneCoins += 150;
             breakdown.milestoneLabel = "MILESTONE: FIRST GOLD (+150)";

@@ -71,6 +71,25 @@ public class DriftRacerGameUIController : MonoBehaviour
         public float endSize;
     }
 
+    private sealed class FinishParticle
+    {
+        public VisualElement el;
+        public float x;
+        public float y;
+        public float vx;
+        public float vy;
+        public float gravity;
+        public float drag;
+        public float flutterFreq;
+        public float flutterAmp;
+        public float phase;
+        public float rot;
+        public float rotSpeed;
+        public float age;
+        public float lifetime;
+        public float baseOpacity;
+    }
+
     private UIDocument uiDocument;
     private VisualElement root;
     private VisualElement screenRoot;
@@ -95,10 +114,14 @@ public class DriftRacerGameUIController : MonoBehaviour
     private VisualElement pauseCard;
     private VisualElement finishBackdrop;
     private VisualElement finishCard;
+    private VisualElement finishFxLayer;
+    private VisualElement finishPbPill;
     private VisualElement shareLinkRow;
     private VisualElement tutorialBanner;
     private VisualElement hazardBanner;
     private VisualElement touchSteerHint;
+    private VisualElement speedLinesLayer;
+    private VisualElement ghostEdgeArrow;
     private VisualElement splashOverlay;
     private VisualElement blackWipe;
     private VisualElement soundIconEl;
@@ -111,6 +134,11 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Label titleLabel;
     private Label playLabel;
     private Label hazardBannerLabel;
+    private Label ghostGapPill;
+    private Label ghostArrowIcon;
+    private Label ghostArrowLabel;
+    private Label driftComboBadge;
+    private Label driftPopupLabel;
     private Label tutorialStepLabel;
     private Label tutorialHintLabel;
     private Label homeChallengeLabel;
@@ -187,8 +215,17 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Rect lastSafeArea;
     private bool isTutorialBannerActive;
     private float touchHintTimer;
+    private float driftPopupTimer;
+    private float speedLineTargetOpacity;
+    private readonly List<VisualElement> speedLineStreaks = new List<VisualElement>();
     private static bool hasShownSplashThisSession;
     private readonly List<SmokePuff> activeSmoke = new List<SmokePuff>();
+    private readonly List<FinishParticle> activeFinishParticles = new List<FinishParticle>();
+    private float finishSecondWaveTimer = -1f;
+    private bool finishSecondWaveBigWin;
+    private float finishCardPopTimer;
+    private bool lastFinishBigWin;
+    private bool lastFinishHasAnyMedal;
 
     public bool IsHoldingRestartButton => isHoldingRestartButton;
 
@@ -259,6 +296,7 @@ public class DriftRacerGameUIController : MonoBehaviour
         }
 
         ClearFX();
+        ClearFinishFX();
         ResetWipe();
         isTransitioning = false;
     }
@@ -271,6 +309,8 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (splashRoutine != null && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Escape)))
             skipSplashRequested = true;
 
+        UpdateFinishCelebrationFX(Time.unscaledDeltaTime);
+
         // Auto-fade mobile touch steering hint once player steers or after timeout
         if (touchHintTimer > 0f && touchSteerHint != null)
         {
@@ -279,6 +319,26 @@ public class DriftRacerGameUIController : MonoBehaviour
             if (playerSteered) touchHintTimer = Mathf.Min(touchHintTimer, 0.35f);
             if (touchHintTimer <= 0f)
                 touchSteerHint.style.display = DisplayStyle.None;
+        }
+
+        // Smoothly fade floating drift popup
+        if (driftPopupTimer > 0f && driftPopupLabel != null)
+        {
+            driftPopupTimer -= Time.unscaledDeltaTime;
+            float u = Mathf.Clamp01(driftPopupTimer / 1.15f);
+            driftPopupLabel.style.opacity = Mathf.Clamp01(u * 2.2f);
+            driftPopupLabel.style.translate = new Translate(0f, new Length(-(1f - u) * 26f, LengthUnit.Pixel), 0f);
+            if (driftPopupTimer <= 0f)
+                driftPopupLabel.style.display = DisplayStyle.None;
+        }
+
+        // Smoothly pulse anime radial speed lines at Turbo / Top Speed
+        if (speedLinesLayer != null)
+        {
+            float curr = speedLinesLayer.resolvedStyle.opacity;
+            float flicker = speedLineTargetOpacity > 0.05f ? (0.82f + 0.18f * Mathf.Sin(Time.unscaledTime * 38f)) : 1f;
+            float next = Mathf.Lerp(curr, speedLineTargetOpacity * flicker, Time.unscaledDeltaTime * 10f);
+            speedLinesLayer.style.opacity = next < 0.01f ? 0f : next;
         }
     }
 
@@ -408,14 +468,19 @@ public class DriftRacerGameUIController : MonoBehaviour
         pauseCard = root.Q<VisualElement>("pause-card");
         finishBackdrop = root.Q<VisualElement>("finish-backdrop");
         finishCard = root.Q<VisualElement>("finish-card");
+        finishFxLayer = root.Q<VisualElement>("finish-fx-layer");
+        finishPbPill = root.Q<VisualElement>("finish-pb-pill");
         shareLinkRow = root.Q<VisualElement>("share-link-row");
         tutorialBanner = root.Q<VisualElement>("tutorial-banner");
         hazardBanner = root.Q<VisualElement>("hazard-banner");
         touchSteerHint = root.Q<VisualElement>("touch-steer-hint");
+        speedLinesLayer = root.Q<VisualElement>("speed-lines-layer");
+        ghostEdgeArrow = root.Q<VisualElement>("ghost-edge-arrow");
         splashOverlay = root.Q<VisualElement>("splash-overlay");
         blackWipe = root.Q<VisualElement>("black-wipe");
 
         BuildSpeedometerArcSegments();
+        BuildRadialSpeedLines();
 
         driftCar = root.Q<Image>("drift-car");
         finishMedalImage = root.Q<Image>("finish-medal-image");
@@ -426,6 +491,11 @@ public class DriftRacerGameUIController : MonoBehaviour
         titleLabel = root.Q<Label>("title-label");
         playLabel = root.Q<Label>("play-label");
         hazardBannerLabel = root.Q<Label>("hazard-banner-label");
+        ghostGapPill = root.Q<Label>("ghost-gap-pill");
+        ghostArrowIcon = root.Q<Label>("ghost-arrow-icon");
+        ghostArrowLabel = root.Q<Label>("ghost-arrow-label");
+        driftComboBadge = root.Q<Label>("drift-combo-badge");
+        driftPopupLabel = root.Q<Label>("drift-popup-label");
         tutorialStepLabel = root.Q<Label>("tutorial-step-label");
         tutorialHintLabel = root.Q<Label>("tutorial-hint-label");
         homeChallengeLabel = root.Q<Label>("home-challenge-label");
@@ -647,6 +717,7 @@ public class DriftRacerGameUIController : MonoBehaviour
         isTransitioning = false;
 
         ClearFX();
+        ClearFinishFX();
         ResetWipe();
         SetHomeButtonsEnabled(true);
 
@@ -663,6 +734,9 @@ public class DriftRacerGameUIController : MonoBehaviour
         HideTutorialPrompt();
         HideHazardBanner();
         HideTouchSteerHint();
+        HideGhostIndicators();
+        SetDriftCombo(0);
+        SetSpeedLinesIntensity(0f);
         SetStuckPrompt(false, 0f);
         SetDeltasVisible(false);
         SetSpeedBarVisible(false);
@@ -757,6 +831,7 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (competeLayer != null) competeLayer.style.display = DisplayStyle.None;
         if (pauseBackdrop != null) pauseBackdrop.style.display = DisplayStyle.None;
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
+        ClearFinishFX();
         if (hudLayer != null) hudLayer.style.display = DisplayStyle.Flex;
     }
 
@@ -805,6 +880,9 @@ public class DriftRacerGameUIController : MonoBehaviour
             if (countdownLabel != null) countdownLabel.style.display = DisplayStyle.None;
             HideSplitToast();
             HideTouchSteerHint();
+            HideGhostIndicators();
+            SetDriftCombo(0);
+            SetSpeedLinesIntensity(0f);
             SetStuckPrompt(false, 0f);
             SetSpeedAndBoost(0f, 1f, 0f, false, false);
         }
@@ -909,6 +987,10 @@ public class DriftRacerGameUIController : MonoBehaviour
         float ratio = maxKph > 0.01f ? Mathf.Clamp01(kph / maxKph) : 0f;
         int litCount = Mathf.RoundToInt(ratio * total);
 
+        // Drive anime radial speed lines at Turbo or > 92% top speed
+        float lineTarget = isBoosting ? 0.56f : (ratio > 0.92f ? Mathf.InverseLerp(0.92f, 1.0f, ratio) * 0.28f : 0f);
+        SetSpeedLinesIntensity(lineTarget);
+
         // Highlight the top 3 lit segments yellow (or cyan during TURBO) just like the reference arc
         int yellowStart = Mathf.Max(0, litCount - 3);
         for (int i = 0; i < total; i++)
@@ -1004,6 +1086,123 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         touchHintTimer = 0f;
         if (touchSteerHint != null) touchSteerHint.style.display = DisplayStyle.None;
+    }
+
+    void BuildRadialSpeedLines()
+    {
+        speedLineStreaks.Clear();
+        if (speedLinesLayer == null) return;
+        speedLinesLayer.Clear();
+
+        const int count = 18;
+        for (int i = 0; i < count; i++)
+        {
+            float angleDeg = (i / (float)count) * 360f + (i % 2 == 0 ? 4f : -4f);
+            float rad = angleDeg * Mathf.Deg2Rad;
+            // Place around screen perimeter (radius 44%..48% from center) pointing radially outward
+            float px = 50f + Mathf.Cos(rad) * 46f;
+            float py = 50f + Mathf.Sin(rad) * 45f;
+            float len = (i % 3 == 0) ? 165f : 115f;
+
+            var line = new VisualElement { pickingMode = PickingMode.Ignore };
+            line.AddToClassList("speed-line-streak");
+            if (i % 2 == 0) line.AddToClassList("speed-line-streak--cyan");
+            line.style.width = new Length(len, LengthUnit.Pixel);
+            line.style.left = Length.Percent(px);
+            line.style.top = Length.Percent(py);
+            line.style.marginLeft = new Length(-len * 0.5f, LengthUnit.Pixel);
+            line.style.rotate = new Rotate(new Angle(angleDeg, AngleUnit.Degree));
+            speedLinesLayer.Add(line);
+            speedLineStreaks.Add(line);
+        }
+    }
+
+    public void SetSpeedLinesIntensity(float intensity)
+    {
+        speedLineTargetOpacity = Mathf.Clamp01(intensity);
+    }
+
+    public void SetDriftCombo(int combo)
+    {
+        if (driftComboBadge == null) return;
+        if (combo <= 1)
+        {
+            driftComboBadge.style.display = DisplayStyle.None;
+            return;
+        }
+        driftComboBadge.text = $"DRIFT COMBO ×{combo}";
+        driftComboBadge.EnableInClassList("drift-combo-badge--max", combo >= 4);
+        driftComboBadge.style.display = DisplayStyle.Flex;
+    }
+
+    public void ShowDriftPopup(string message, bool isLost = false)
+    {
+        if (driftPopupLabel == null) return;
+        driftPopupLabel.text = message;
+        driftPopupLabel.EnableInClassList("drift-popup-label--lost", isLost);
+        driftPopupLabel.style.opacity = 1f;
+        driftPopupLabel.style.translate = new Translate(0f, 0f, 0f);
+        driftPopupLabel.style.display = DisplayStyle.Flex;
+        driftPopupTimer = 1.15f;
+    }
+
+    public void HideGhostIndicators()
+    {
+        if (ghostGapPill != null) ghostGapPill.style.display = DisplayStyle.None;
+        if (ghostEdgeArrow != null) ghostEdgeArrow.style.display = DisplayStyle.None;
+    }
+
+    public void UpdateGhostIndicator(bool visible, string ghostTag, float meters, bool ghostAhead, Vector3 ghostWorldPos, Color ghostColor)
+    {
+        if (!visible)
+        {
+            HideGhostIndicators();
+            return;
+        }
+
+        int m = Mathf.RoundToInt(Mathf.Max(0f, meters));
+        if (ghostGapPill != null)
+        {
+            ghostGapPill.text = ghostAhead ? $"{ghostTag} · {m}m AHEAD" : $"{ghostTag} · {m}m BEHIND";
+            ghostGapPill.EnableInClassList("ghost-gap-pill--behind", !ghostAhead);
+            ghostGapPill.style.display = DisplayStyle.Flex;
+        }
+
+        if (ghostEdgeArrow == null || Camera.main == null) return;
+
+        Vector3 vp = Camera.main.WorldToViewportPoint(ghostWorldPos);
+        bool offScreen = vp.z < 0f || vp.x < 0.04f || vp.x > 0.96f || vp.y < 0.06f || vp.y > 0.94f;
+        if (!offScreen)
+        {
+            ghostEdgeArrow.style.display = DisplayStyle.None;
+            return;
+        }
+
+        // Clamp arrow cleanly to inner viewport border (UI Toolkit Y is inverted relative to Unity Viewport Y)
+        Vector2 dirFromCenter = new Vector2(vp.x - 0.5f, (1f - vp.y) - 0.5f);
+        if (vp.z < 0f) dirFromCenter = -dirFromCenter;
+        if (dirFromCenter.sqrMagnitude < 0.0001f) dirFromCenter = Vector2.up;
+        dirFromCenter.Normalize();
+
+        float edgeX = Mathf.Clamp(50f + dirFromCenter.x * 43f, 7f, 93f);
+        float edgeY = Mathf.Clamp(50f + dirFromCenter.y * 41f, 10f, 88f);
+        float angleDeg = Mathf.Atan2(dirFromCenter.y, dirFromCenter.x) * Mathf.Rad2Deg + 90f;
+
+        ghostEdgeArrow.style.left = Length.Percent(edgeX);
+        ghostEdgeArrow.style.top = Length.Percent(edgeY);
+        ghostEdgeArrow.style.display = DisplayStyle.Flex;
+
+        Color solidCol = new Color(ghostColor.r, ghostColor.g, ghostColor.b, 1f);
+        if (ghostArrowIcon != null)
+        {
+            ghostArrowIcon.style.color = solidCol;
+            ghostArrowIcon.style.rotate = new Rotate(new Angle(angleDeg, AngleUnit.Degree));
+        }
+        if (ghostArrowLabel != null)
+        {
+            ghostArrowLabel.text = $"{ghostTag} {m}m";
+            SetBorderColor(ghostArrowLabel, solidCol);
+        }
     }
 
     /// <summary>Applies the equipped Portal Theme palette across Home, HUD, Compete, and Finish UI.</summary>
@@ -1138,10 +1337,11 @@ public class DriftRacerGameUIController : MonoBehaviour
 
         if (finishPbLabel != null)
         {
-            bool rivalMode = raceManager != null && raceManager.HasActiveChallenge;
-            finishPbLabel.text = rivalMode ? $"VS {vsPbText}" : $"VS PB: {vsPbText}";
+            finishPbLabel.text = vsPbText;
             finishPbLabel.EnableInClassList("finish-pb-behind", !vsPbAhead);
         }
+        if (finishPbPill != null)
+            finishPbPill.EnableInClassList("finish-pb-pill--behind", !vsPbAhead);
 
         if (finishTelemetryLabel != null)
             finishTelemetryLabel.text = $"DRIFT SCORE: {driftScore:N0} · TOP SPEED: {topSpeedKph} KPH";
@@ -1158,10 +1358,31 @@ public class DriftRacerGameUIController : MonoBehaviour
             shareButton.style.display = isCustomTrack ? DisplayStyle.Flex : DisplayStyle.None;
 
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.Flex;
+
+        // Launch celebratory confetti cannons, gold sparks & entrance pop on Finish!
+        bool bigWin = isNewBest || earnedGold || isChallengeWin || isTutorialFinish;
+        bool hasAnyMedal = earnedGold || earnedSilver || earnedBronze;
+        lastFinishBigWin = bigWin;
+        lastFinishHasAnyMedal = hasAnyMedal;
+        TriggerFinishCelebrationFX(bigWin, hasAnyMedal);
+    }
+
+    /// <summary>Clears any unseen Finish particles while a Sponsored Ad covers the Finish panel.</summary>
+    public void SuppressFinishFXForAd()
+    {
+        ClearFinishFX();
+    }
+
+    /// <summary>Replays the full Finish panel confetti & card pop celebration right after a Sponsored Ad closes.</summary>
+    public void ReplayFinishCelebrationFX()
+    {
+        if (finishBackdrop != null && finishBackdrop.style.display == DisplayStyle.Flex)
+            TriggerFinishCelebrationFX(lastFinishBigWin, lastFinishHasAnyMedal);
     }
 
     public void HideFinished()
     {
+        ClearFinishFX();
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
     }
 
@@ -1208,12 +1429,30 @@ public class DriftRacerGameUIController : MonoBehaviour
             float travelX = Mathf.Max(0f, (screenRight - startLeft) + offscreenRightPadding);
 
             Vector2 centerLocal = fxLayer.WorldToLocal(driftCar.worldBound.center);
-            float originX = centerLocal.x - rearWheelXOffset;
-            float upperY = centerLocal.y - rearWheelYSpacing * 0.5f;
-            float lowerY = centerLocal.y + rearWheelYSpacing * 0.5f;
 
-            VisualElement trailTop = enableTrailsAndSmoke ? CreateSkidBar(originX, upperY) : null;
-            VisualElement trailBot = enableTrailsAndSmoke ? CreateSkidBar(originX, lowerY) : null;
+            // Compute exact ScaleToFit car image size so skid marks align pixel-accurately with top & bottom rear tires!
+            float boxW = driftCar.worldBound.width;
+            float boxH = driftCar.worldBound.height;
+            float fittedW = boxW;
+            float fittedH = boxH;
+            if (driftCarTexture != null && driftCarTexture.height > 0 && boxH > 1f)
+            {
+                float imgAspect = driftCarTexture.width / (float)driftCarTexture.height;
+                float boxAspect = boxW / boxH;
+                if (boxAspect > imgAspect)
+                    fittedW = boxH * imgAspect;
+                else
+                    fittedH = boxW / imgAspect;
+            }
+
+            float originX = centerLocal.x - fittedW * 0.25f;
+            float wheelHalfGap = fittedH * 0.34f;
+            float upperY = centerLocal.y - wheelHalfGap;
+            float lowerY = centerLocal.y + wheelHalfGap;
+            float dynamicThickness = Mathf.Clamp(fittedH * 0.085f, 8f, 22f);
+
+            VisualElement trailTop = enableTrailsAndSmoke ? CreateSkidBar(originX, upperY, dynamicThickness) : null;
+            VisualElement trailBot = enableTrailsAndSmoke ? CreateSkidBar(originX, lowerY, dynamicThickness) : null;
 
             float smokeTimer = 0f;
             float elapsed = 0f;
@@ -1633,14 +1872,15 @@ public class DriftRacerGameUIController : MonoBehaviour
         blackWipe.style.display = DisplayStyle.None;
     }
 
-    VisualElement CreateSkidBar(float x, float y)
+    VisualElement CreateSkidBar(float x, float y, float customThickness = -1f)
     {
+        float thick = customThickness > 0f ? customThickness : trailThickness;
         var bar = new VisualElement { pickingMode = PickingMode.Ignore };
         bar.style.position = Position.Absolute;
         bar.style.left = new Length(x, LengthUnit.Pixel);
-        bar.style.top = new Length(y - trailThickness * 0.5f, LengthUnit.Pixel);
+        bar.style.top = new Length(y - thick * 0.5f, LengthUnit.Pixel);
         bar.style.width = new Length(0f, LengthUnit.Pixel);
-        bar.style.height = new Length(trailThickness, LengthUnit.Pixel);
+        bar.style.height = new Length(thick, LengthUnit.Pixel);
         bar.style.backgroundColor = trailColor;
         fxLayer.Add(bar);
         return bar;
@@ -1704,5 +1944,196 @@ public class DriftRacerGameUIController : MonoBehaviour
     {
         activeSmoke.Clear();
         if (fxLayer != null) fxLayer.Clear();
+    }
+
+    // =========================================================================
+    // FINISH PANEL WINNING CONFETTI, GOLD SPARKS & POP ANIMATION
+    // =========================================================================
+    void TriggerFinishCelebrationFX(bool bigWin, bool hasAnyMedal)
+    {
+        ClearFinishFX();
+        finishCardPopTimer = 0.28f;
+        if (finishCard != null)
+            finishCard.style.scale = new Scale(new Vector2(0.88f, 0.88f));
+
+        if (finishFxLayer == null) return;
+
+        int wave1Count = bigWin ? 54 : (hasAnyMedal ? 38 : 26);
+        SpawnFinishParticleWave(wave1Count, bigWin, fromSides: true);
+
+        if (bigWin || hasAnyMedal)
+        {
+            finishSecondWaveTimer = 0.36f;
+            finishSecondWaveBigWin = bigWin;
+        }
+    }
+
+    void SpawnFinishParticleWave(int count, bool bigWin, bool fromSides)
+    {
+        if (finishFxLayer == null) return;
+
+        float w = finishFxLayer.worldBound.width;
+        float h = finishFxLayer.worldBound.height;
+        if (w < 100f || h < 100f)
+        {
+            bool portrait = Screen.width < Screen.height;
+            w = portrait ? 1080f : 1920f;
+            h = portrait ? 1920f : 1080f;
+        }
+
+        Color[] goldPalette =
+        {
+            new Color(0.961f, 0.769f, 0.000f, 1f), // Racing Gold
+            new Color(1.000f, 0.890f, 0.320f, 1f), // Bright Champagne Gold
+            new Color(0.000f, 0.898f, 1.000f, 1f), // Electric Cyan
+            new Color(1.000f, 1.000f, 1.000f, 1f), // Crisp White
+            new Color(0.133f, 0.860f, 0.420f, 1f), // Podium Green
+            new Color(1.000f, 0.300f, 0.580f, 1f)  // Victory Magenta
+        };
+
+        Color[] standardPalette =
+        {
+            new Color(0.961f, 0.769f, 0.000f, 1f),
+            new Color(0.000f, 0.898f, 1.000f, 1f),
+            new Color(0.945f, 0.961f, 0.976f, 1f),
+            new Color(1.000f, 0.520f, 0.140f, 1f)
+        };
+
+        Color[] palette = bigWin ? goldPalette : standardPalette;
+
+        for (int i = 0; i < count; i++)
+        {
+            bool isSpark = (i % 4 == 0);
+            var el = new VisualElement { pickingMode = PickingMode.Ignore };
+            el.AddToClassList(isSpark ? "finish-spark-dot" : "finish-confetti-piece");
+
+            float pw = isSpark ? UnityEngine.Random.Range(7f, 13f) : UnityEngine.Random.Range(10f, 20f);
+            float ph = isSpark ? pw : UnityEngine.Random.Range(6f, 11f);
+            el.style.width = new Length(pw, LengthUnit.Pixel);
+            el.style.height = new Length(ph, LengthUnit.Pixel);
+
+            Color col = palette[UnityEngine.Random.Range(0, palette.Length)];
+            el.style.backgroundColor = col;
+
+            float sx, sy, vx, vy;
+            if (fromSides && i < (count * 2) / 3)
+            {
+                // Dual left & right victory confetti cannons blasting inward & upward
+                bool leftCannon = (i % 2 == 0);
+                sx = leftCannon ? w * UnityEngine.Random.Range(0.02f, 0.14f) : w * UnityEngine.Random.Range(0.86f, 0.98f);
+                sy = h * UnityEngine.Random.Range(0.58f, 0.88f);
+                float inward = leftCannon ? 1f : -1f;
+                vx = inward * UnityEngine.Random.Range(320f, 760f);
+                vy = -UnityEngine.Random.Range(640f, 1180f);
+            }
+            else if (!fromSides)
+            {
+                // Second wave: celebratory starburst radiating from behind the medal/top of card
+                sx = w * 0.5f + UnityEngine.Random.Range(-140f, 140f);
+                sy = h * 0.34f + UnityEngine.Random.Range(-45f, 45f);
+                float ang = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float spd = UnityEngine.Random.Range(240f, 680f);
+                vx = Mathf.Cos(ang) * spd;
+                vy = Mathf.Sin(ang) * spd - 260f;
+            }
+            else
+            {
+                // Top-screen celebratory confetti shower
+                sx = UnityEngine.Random.Range(w * 0.08f, w * 0.92f);
+                sy = -UnityEngine.Random.Range(10f, 80f);
+                vx = UnityEngine.Random.Range(-120f, 120f);
+                vy = UnityEngine.Random.Range(140f, 360f);
+            }
+
+            el.style.left = new Length(sx, LengthUnit.Pixel);
+            el.style.top = new Length(sy, LengthUnit.Pixel);
+            finishFxLayer.Add(el);
+
+            activeFinishParticles.Add(new FinishParticle
+            {
+                el = el,
+                x = sx,
+                y = sy,
+                vx = vx,
+                vy = vy,
+                gravity = isSpark ? 540f : 720f,
+                drag = isSpark ? 1.8f : 1.15f,
+                flutterFreq = UnityEngine.Random.Range(4.5f, 9.5f),
+                flutterAmp = isSpark ? 18f : UnityEngine.Random.Range(55f, 125f),
+                phase = UnityEngine.Random.Range(0f, Mathf.PI * 2f),
+                rot = UnityEngine.Random.Range(0f, 360f),
+                rotSpeed = UnityEngine.Random.Range(-460f, 460f),
+                age = 0f,
+                lifetime = UnityEngine.Random.Range(2.1f, 3.4f),
+                baseOpacity = isSpark ? 0.96f : 0.92f
+            });
+        }
+    }
+
+    void UpdateFinishCelebrationFX(float dt)
+    {
+        if (dt <= 0f) return;
+
+        // Crisp elastic pop-in for the Finish card & medal
+        if (finishCardPopTimer > 0f && finishCard != null)
+        {
+            finishCardPopTimer = Mathf.Max(0f, finishCardPopTimer - dt);
+            float t = 1f - (finishCardPopTimer / 0.28f);
+            float overshoot = 1f + Mathf.Sin(t * Mathf.PI) * 0.045f * (1f - t);
+            float s = Mathf.Lerp(0.88f, 1f, Mathf.SmoothStep(0f, 1f, t)) * overshoot;
+            finishCard.style.scale = new Scale(new Vector2(s, s));
+            if (finishCardPopTimer <= 0f)
+                finishCard.style.scale = new Scale(Vector2.one);
+        }
+
+        if (finishSecondWaveTimer > 0f)
+        {
+            finishSecondWaveTimer -= dt;
+            if (finishSecondWaveTimer <= 0f)
+            {
+                finishSecondWaveTimer = -1f;
+                SpawnFinishParticleWave(finishSecondWaveBigWin ? 32 : 20, finishSecondWaveBigWin, fromSides: false);
+            }
+        }
+
+        if (activeFinishParticles.Count == 0) return;
+
+        for (int i = activeFinishParticles.Count - 1; i >= 0; i--)
+        {
+            var p = activeFinishParticles[i];
+            p.age += dt;
+            if (p.age >= p.lifetime)
+            {
+                p.el.RemoveFromHierarchy();
+                activeFinishParticles.RemoveAt(i);
+                continue;
+            }
+
+            float damp = Mathf.Exp(-p.drag * dt);
+            p.vx *= damp;
+            p.vy = p.vy * damp + p.gravity * dt;
+            float flutter = Mathf.Sin(p.age * p.flutterFreq + p.phase) * p.flutterAmp;
+            p.x += (p.vx + flutter) * dt;
+            p.y += p.vy * dt;
+            p.rot += p.rotSpeed * dt;
+
+            float lifeFrac = p.age / p.lifetime;
+            float fade = lifeFrac > 0.68f ? Mathf.Clamp01(1f - (lifeFrac - 0.68f) / 0.32f) : 1f;
+
+            p.el.style.left = new Length(p.x, LengthUnit.Pixel);
+            p.el.style.top = new Length(p.y, LengthUnit.Pixel);
+            p.el.style.rotate = new Rotate(new Angle(p.rot, AngleUnit.Degree));
+            p.el.style.opacity = p.baseOpacity * fade;
+        }
+    }
+
+    void ClearFinishFX()
+    {
+        finishSecondWaveTimer = -1f;
+        finishCardPopTimer = 0f;
+        if (finishCard != null)
+            finishCard.style.scale = new Scale(Vector2.one);
+        activeFinishParticles.Clear();
+        if (finishFxLayer != null) finishFxLayer.Clear();
     }
 }

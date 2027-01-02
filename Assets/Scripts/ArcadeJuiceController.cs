@@ -8,20 +8,21 @@ public class ArcadeJuiceController : MonoBehaviour
     public RaceAudio raceAudio;
 
     [Header("Drift Charge & Mini-Turbo")]
-    public float driftChargeTimeForBoost = 0.72f;
-    public float minDriftSpeed = 4.2f;
-    public float boostImpulse = 9.5f;
-    public float boostSustainForce = 20.9f; // Matches your original boostImpulse * 2.2f
-    public float boostDuration = 0.48f;
-    public float driftZoneChargeMultiplier = 1.65f;
+    public float driftChargeTimeForBoost = 0.78f;
+    public float minDriftSpeed = 5.0f;
+    public float minDriftSidewaysSpeed = 2.15f;
+    public float boostImpulse = 7.6f;
+    public float boostSustainForce = 16.0f; // Smooth, controllable Mini Racer turbo surge
+    public float boostDuration = 0.46f;
+    public float driftZoneChargeMultiplier = 1.45f;
     [HideInInspector] public float trackBoostScale = 1f;
     [HideInInspector] public float trackChargeRateScale = 1f;
 
     public event System.Action NiceDriftCompleted;
 
-    [Header("Apex Focus (Subtle Drift Slow-Motion)")]
-    public bool enableDriftSlowMo = true;
-    [Range(0.65f, 0.95f)] public float driftSlowMoScale = 0.80f;
+    [Header("Apex Focus (Optional Subtle Drift Slow-Motion)")]
+    public bool enableDriftSlowMo = false;
+    [Range(0.65f, 0.95f)] public float driftSlowMoScale = 0.84f;
     public float slowMoEntryDelay = 0.14f;
     public float slowMoInRate = 6.5f;
     public float slowMoOutRate = 10.5f;
@@ -130,8 +131,12 @@ public class ArcadeJuiceController : MonoBehaviour
             normalGradient = BuildFadeGradient(normalTrailColor);
         }
 
-        // 1. Drift charge while sliding at speed (uses car.IsSliding so manual & auto drift both charge cleanly!)
-        bool isDrifting = car != null && car.IsSliding && rb.linearVelocity.magnitude > minDriftSpeed;
+        // 1. Drift charge ONLY on real committed corner drifts (never small nudges or water-puddle hydroplaning!)
+        bool isDrifting = car != null
+            && !car.IsHydroplaning
+            && car.IsSliding
+            && car.CurrentSidewaysSpeed >= minDriftSidewaysSpeed
+            && rb.linearVelocity.magnitude > minDriftSpeed;
 
         if (isDrifting)
         {
@@ -154,9 +159,12 @@ public class ArcadeJuiceController : MonoBehaviour
             }
         }
 
-        // Warm amber tire-mark glow once Mini-Turbo is charged or active!
+        // Warm amber tire-mark glow + sharper boost steering control while boosting!
         if (car != null)
+        {
             car.SetHotTireMarks(driftCharge >= driftChargeTimeForBoost * 0.92f || boostTimer > 0f);
+            car.SetBoostControlState(boostTimer > 0f);
+        }
 
         // 2. Subtle Apex Focus slow-motion during sustained drifts (gives players crisp corner control!)
         UpdateDriftSlowMo(isDrifting);
@@ -227,6 +235,9 @@ public class ArcadeJuiceController : MonoBehaviour
         if (rb != null)
             rb.AddForce(transform.up * impulse, ForceMode2D.Impulse);
 
+        if (car != null)
+            car.TriggerExhaustBackfire(superBlue: true, duration: duration);
+
         RestoreTimeScaleImmediate();
         ApplyTrailGradient(turboGradient, emitting: true);
 
@@ -282,6 +293,9 @@ public class ArcadeJuiceController : MonoBehaviour
         if (rb != null)
             rb.AddForce(transform.up * (boostImpulse * trackBoostScale), ForceMode2D.Impulse);
 
+        if (car != null)
+            car.TriggerExhaustBackfire(superBlue: false, duration: boostTimer);
+
         RestoreTimeScaleImmediate();
         ApplyTrailGradient(turboGradient, emitting: true);
 
@@ -319,7 +333,10 @@ public class ArcadeJuiceController : MonoBehaviour
             RestoreTimeScaleImmediate();
 
         if (car != null)
+        {
             car.SetHotTireMarks(false);
+            car.SetBoostControlState(false);
+        }
 
         RemoveShakeOffset();
         ApplyTrailGradient(normalGradient, emitting: false);

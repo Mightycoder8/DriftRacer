@@ -243,7 +243,7 @@ IntegerField {
 .home-tutorial-btn {
     position: absolute;
     right: 34px;
-    top: 28px;
+    bottom: 22px;
     padding: 9px 18px;
     background-color: rgba(17, 19, 24, 0.90);
     border-width: 1.5px;
@@ -856,6 +856,147 @@ IntegerField {
     border-color: #EF4444;
 }
 
+/* Radial Anime Speed Lines (perimeter-only, zero center obstruction) */
+.speed-lines-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.speed-line-streak {
+    position: absolute;
+    height: 3px;
+    background-color: rgba(255, 255, 255, 0.72);
+    border-top-left-radius: 2px;
+    border-top-right-radius: 2px;
+    border-bottom-left-radius: 2px;
+    border-bottom-right-radius: 2px;
+    transform-origin: center center;
+}
+
+.speed-line-streak--cyan {
+    background-color: rgba(0, 229, 255, 0.80);
+}
+
+/* Top-Left Stack + Live Ghost Distance Gap Pill */
+.top-left-col {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.ghost-gap-pill {
+    margin-top: 8px;
+    padding: 5px 12px;
+    background-color: rgba(11, 17, 30, 0.88);
+    border-width: 1.5px;
+    border-color: #F5C400;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    color: #F5C400;
+    font-size: 15px;
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+    display: none;
+}
+
+.ghost-gap-pill--behind {
+    border-color: #22C55E;
+    color: #4ADE80;
+}
+
+/* Off-Screen Ghost Directional Edge Arrow */
+.ghost-edge-arrow {
+    position: absolute;
+    width: 120px;
+    margin-left: -60px;
+    margin-top: -26px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    display: none;
+}
+
+.ghost-arrow-icon {
+    font-size: 24px;
+    color: #F5C400;
+    -unity-font-style: bold;
+    margin: 0;
+    padding: 0;
+    transform-origin: center center;
+}
+
+.ghost-arrow-label {
+    background-color: rgba(11, 17, 30, 0.90);
+    border-width: 1.5px;
+    border-color: #F5C400;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
+    padding: 2px 8px;
+    color: #F8FAFC;
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+/* Floating Drift Combo Multiplier & Nice Drift Popups */
+.drift-combo-dock {
+    position: absolute;
+    bottom: 196px;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.drift-combo-badge {
+    background-color: rgba(17, 19, 24, 0.92);
+    border-width: 2px;
+    border-color: #F5C400;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    padding: 4px 14px;
+    color: #F5C400;
+    font-size: 16px;
+    -unity-font-style: bold;
+    letter-spacing: 1.8px;
+    margin-bottom: 6px;
+    display: none;
+}
+
+.drift-combo-badge--max {
+    border-color: #00E5FF;
+    color: #00E5FF;
+}
+
+.drift-popup-label {
+    color: #FFE047;
+    font-size: 28px;
+    -unity-font-style: bold-and-italic;
+    letter-spacing: 2px;
+    -unity-text-outline-width: 2px;
+    -unity-text-outline-color: #0B111E;
+    margin: 0;
+    padding: 0;
+    display: none;
+}
+
+.drift-popup-label--lost {
+    color: #F87171;
+    font-size: 22px;
+}
+
 /* Hazard Mode Warning & Lava Wipeout Banner */
 .hazard-banner {
     position: absolute;
@@ -1240,6 +1381,32 @@ IntegerField {
     justify-content: center;
     align-items: center;
     display: none;
+    overflow: hidden;
+}
+
+.finish-fx-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    overflow: hidden;
+}
+
+.finish-confetti-piece {
+    position: absolute;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    border-bottom-left-radius: 3px;
+    border-bottom-right-radius: 3px;
+}
+
+.finish-spark-dot {
+    position: absolute;
+    border-top-left-radius: 999px;
+    border-top-right-radius: 999px;
+    border-bottom-left-radius: 999px;
+    border-bottom-right-radius: 999px;
 }
 
 .finish-modal {
@@ -1354,15 +1521,37 @@ IntegerField {
     margin-right: 14px;
 }
 
+.finish-pb-pill {
+    padding: 7px 18px;
+    margin-bottom: 10px;
+    background-color: rgba(34, 197, 94, 0.18);
+    border-width: 2px;
+    border-color: #22C55E;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+    border-bottom-left-radius: 9px;
+    border-bottom-right-radius: 9px;
+    align-items: center;
+    justify-content: center;
+}
+
+.finish-pb-pill--behind {
+    background-color: rgba(239, 68, 68, 0.16);
+    border-color: #EF4444;
+}
+
 .finish-pb-text {
-    color: #22C55E;
-    font-size: 21px;
+    color: #4ADE80;
+    font-size: 19px;
     -unity-font-style: bold;
-    letter-spacing: 1px;
+    letter-spacing: 1.4px;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
 }
 
 .finish-pb-behind {
-    color: #EF4444;
+    color: #F87171;
 }
 
 .finish-telemetry {
@@ -1975,6 +2164,15 @@ IntegerField {
 .layout-portrait .tutorial-hint-label {
     font-size: 18px;
     white-space: normal;
+}
+
+.layout-portrait .drift-combo-dock {
+    bottom: 234px;
+}
+
+.layout-portrait .ghost-gap-pill {
+    font-size: 13px;
+    padding: 4px 10px;
 }
 
 .layout-portrait .touch-steer-hint {

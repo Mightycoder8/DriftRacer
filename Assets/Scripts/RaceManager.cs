@@ -38,6 +38,8 @@ public class RaceManager : MonoBehaviour
     private float stuckTimer;
     private float holdRestartTimer;
     private float driftScore;
+    private int driftCombo;
+    private float driftComboTimer;
     private float topSpeedKph;
     private bool raceActive;
     private bool isPaused;
@@ -65,6 +67,7 @@ public class RaceManager : MonoBehaviour
         public int topSpeedKph;
         public bool isTutorial;
         public bool isCompete;
+        public bool isDailyTrack;
     }
 
     public bool blockShortcuts;
@@ -175,9 +178,14 @@ public class RaceManager : MonoBehaviour
     {
         if (trackGenerator == null) return "0";
         int laps = Mathf.Max(1, trackGenerator.TargetLaps);
-        if (trackGenerator.IsCustomTrack)
-            return $"C{trackGenerator.CurrentTrackSeed}_L{laps}_P{trackGenerator.LastCheckpointCount}";
-        return laps > 1 ? $"{trackGenerator.currentLevel}_L{laps}" : $"{trackGenerator.currentLevel}";
+        string suffix;
+        if (trackGenerator.IsDailyTrack)
+            suffix = $"D{trackGenerator.CurrentTrackSeed}_L{laps}";
+        else if (trackGenerator.IsCustomTrack)
+            suffix = $"C{trackGenerator.CurrentTrackSeed}_L{laps}_P{trackGenerator.LastCheckpointCount}";
+        else
+            suffix = laps > 1 ? $"{trackGenerator.currentLevel}_L{laps}" : $"{trackGenerator.currentLevel}";
+        return suffix;
     }
 
     void LoadTrackProgress()
@@ -232,6 +240,8 @@ public class RaceManager : MonoBehaviour
         stuckTimer = 0f;
         holdRestartTimer = 0f;
         driftScore = 0f;
+        driftCombo = 0;
+        driftComboTimer = 0f;
         topSpeedKph = 0f;
         passedCheckpoints.Clear();
 
@@ -272,11 +282,31 @@ public class RaceManager : MonoBehaviour
         if (trackGenerator != null)
         {
             int savedLevel = GameSaveManager.CurrentLevel;
-            if (trackGenerator.IsCustomTrack || trackGenerator.IsTutorialTrack || trackGenerator.currentLevel != savedLevel)
+            if (trackGenerator.IsCustomTrack || trackGenerator.IsDailyTrack || trackGenerator.IsTutorialTrack || trackGenerator.currentLevel != savedLevel)
                 trackGenerator.GenerateNewLevel(savedLevel);
             else
                 trackGenerator.RebuildCurrentLevel();
         }
+
+        LoadTrackProgress();
+        StartRace();
+    }
+
+    /// <summary>Launches directly into today's global Daily Challenge circuit (2x Coin Bounty).</summary>
+    public void StartDailyChallenge()
+    {
+        ClearPreviewCamera(true);
+        hasActiveChallenge = false;
+        challengeTargetTime = 0f;
+        isTutorialActive = false;
+        bestSplits = null;
+        if (ghostRunner != null)
+        {
+            ghostRunner.ClearGhost();
+            ghostRunner.ClearChallengeGhost();
+        }
+        if (trackGenerator != null)
+            trackGenerator.GenerateDailyChallengeTrack();
 
         LoadTrackProgress();
         StartRace();
@@ -394,7 +424,7 @@ public class RaceManager : MonoBehaviour
         if (ghostRunner != null)
             ghostRunner.ClearChallengeGhost();
 
-        if (trackGenerator != null && (trackGenerator.IsCustomTrack || trackGenerator.IsTutorialTrack))
+        if (trackGenerator != null && (trackGenerator.IsCustomTrack || trackGenerator.IsDailyTrack || trackGenerator.IsTutorialTrack))
             trackGenerator.GenerateNewLevel(trackGenerator.currentLevel);
     }
 
@@ -496,6 +526,8 @@ public class RaceManager : MonoBehaviour
         stuckTimer = 0f;
         holdRestartTimer = 0f;
         driftScore = 0f;
+        driftCombo = 0;
+        driftComboTimer = 0f;
         topSpeedKph = 0f;
         raceActive = false;
         isPaused = false;
@@ -513,6 +545,8 @@ public class RaceManager : MonoBehaviour
             ghostRunner.CancelRun();
             if (trackGenerator != null && trackGenerator.GoldGhostSamples != null)
                 ghostRunner.SetGoldPaceGhost(trackGenerator.GoldGhostSamples);
+            if (!isTutorialActive)
+                ghostRunner.PreviewOnStartGrid(ShouldPreferPbGhost());
         }
 
         if (raceAudio != null)
@@ -628,9 +662,8 @@ public class RaceManager : MonoBehaviour
         RaceStarted?.Invoke();
         if (ghostRunner != null && !isTutorialActive)
         {
-            // Chase Gold Pace Ghost until the player records a PB faster than Gold, then chase Cyan PB Ghost!
-            bool preferPb = ghostRunner.HasBestGhost && trackGenerator != null && currentTrackBest <= trackGenerator.GoldTime;
-            ghostRunner.BeginRun(preferPb);
+            // Chase Gold Pace Ghost until the player records a valid full-race PB faster than Gold!
+            ghostRunner.BeginRun(ShouldPreferPbGhost());
         }
 
         if (carController != null)
@@ -682,10 +715,21 @@ public class RaceManager : MonoBehaviour
         elapsedTime += Time.deltaTime;
         float speedKph = carController != null ? carController.CurrentSpeed * unitsToKph : 0f;
         if (speedKph > topSpeedKph) topSpeedKph = speedKph;
-        if (carController != null && carController.IsSliding)
+        if (carController != null && carController.IsSliding && !carController.IsHydroplaning)
         {
             float zoneMult = carController.InDriftZone ? 1.5f : 1f;
-            driftScore += carController.CurrentSidewaysSpeed * Time.deltaTime * 185f * zoneMult;
+            float comboMult = Mathf.Max(1, driftCombo);
+            driftScore += carController.CurrentSidewaysSpeed * Time.deltaTime * 185f * zoneMult * (1f + (comboMult - 1f) * 0.25f);
+        }
+
+        if (driftComboTimer > 0f)
+        {
+            driftComboTimer -= Time.deltaTime;
+            if (driftComboTimer <= 0f && driftCombo > 0)
+            {
+                driftCombo = 0;
+                if (gameUI != null) gameUI.SetDriftCombo(0);
+            }
         }
         float maxKph = GetMaxDisplayKph();
         float boostFill = 0f;
@@ -730,7 +774,22 @@ public class RaceManager : MonoBehaviour
         UpdateStuckRecovery();
 
         if (ghostRunner != null)
+        {
             ghostRunner.TickReplay(elapsedTime);
+            if (gameUI != null && carController != null && ghostRunner.IsGhostActive)
+            {
+                Vector3 carPos = carController.transform.position;
+                Vector3 ghostPos = ghostRunner.GhostWorldPosition;
+                float distMeters = Vector3.Distance(carPos, ghostPos) * 2.2f;
+                // Determine ahead/behind by comparing progress along track centerline
+                bool ghostAhead = IsGhostAheadOfPlayer(carPos, ghostPos);
+                gameUI.UpdateGhostIndicator(true, ghostRunner.ActiveGhostTag, distMeters, ghostAhead, ghostPos, ghostRunner.ActiveGhostColor);
+            }
+            else if (gameUI != null)
+            {
+                gameUI.HideGhostIndicators();
+            }
+        }
 
         if (isBoosting && !wasBoostingLastFrame && trackGenerator != null && trackGenerator.ActiveCrowd != null)
             trackGenerator.ActiveCrowd.TriggerCheer(0.65f);
@@ -898,19 +957,84 @@ public class RaceManager : MonoBehaviour
     void HandleNiceDrift()
     {
         if (!raceActive || isPaused) return;
+
+        driftCombo = Mathf.Clamp(driftCombo + 1, 1, 4);
+        driftComboTimer = 5.5f;
+        int bonus = 250 * driftCombo;
+        driftScore += bonus;
+
+        if (gameUI != null)
+        {
+            gameUI.SetDriftCombo(driftCombo);
+            string tag = driftCombo >= 4 ? "DRIFT GOD!" : (driftCombo == 3 ? "SUPER DRIFT!" : (driftCombo == 2 ? "CLEAN DRIFT!" : "NICE DRIFT!"));
+            string multSuffix = driftCombo > 1 ? $" ×{driftCombo}" : "";
+            gameUI.ShowDriftPopup($"+{bonus} {tag}{multSuffix}");
+        }
+
         if (raceAudio != null)
-            raceAudio.PlayCrowdCheer(0.68f);
+            raceAudio.PlayCrowdCheer(Mathf.Min(1f, 0.58f + driftCombo * 0.10f));
         if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
-            trackGenerator.ActiveCrowd.TriggerCheer(0.90f);
+            trackGenerator.ActiveCrowd.TriggerCheer(0.85f + driftCombo * 0.22f);
     }
 
     void HandleHardCrash(float impact)
     {
         if (!raceActive || isPaused) return;
+
+        if (driftCombo >= 2 && gameUI != null)
+            gameUI.ShowDriftPopup("COMBO LOST!", isLost: true);
+        driftCombo = 0;
+        driftComboTimer = 0f;
+        if (gameUI != null) gameUI.SetDriftCombo(0);
+
         if (raceAudio != null)
             raceAudio.PlayCrowdBoo(0.85f);
         if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
             trackGenerator.ActiveCrowd.TriggerBoo(1.0f);
+    }
+
+    bool ShouldPreferPbGhost()
+    {
+        if (ghostRunner == null || trackGenerator == null) return false;
+        // Require a valid full-race PB ghost duration so a short/stale ghost never replaces a 2-lap Gold Ghost
+        float minValidDur = Mathf.Max(2f, trackGenerator.GoldTime * 0.45f);
+        return ghostRunner.HasBestGhost
+            && currentTrackBest <= trackGenerator.GoldTime
+            && ghostRunner.BestGhostDuration >= minValidDur;
+    }
+
+    bool IsGhostAheadOfPlayer(Vector3 carPos, Vector3 ghostPos)
+    {
+        if (trackGenerator == null || trackGenerator.CenterPoints == null || trackGenerator.CenterPoints.Count < 4)
+            return true;
+
+        var pts = trackGenerator.CenterPoints;
+        int n = pts.Count;
+        int carIdx = FindNearestCenterIndex(pts, carPos);
+
+        // Multi-lap accurate progress comparison (fixes Lap 1 vs Lap 2 wrap-around!)
+        if (totalLaps > 1 && ghostRunner != null)
+        {
+            float playerLapFrac = (float)carIdx / n;
+            float playerTotalNorm = ((currentLap - 1) + playerLapFrac) / totalLaps;
+            return ghostRunner.ActiveReplayProgressNormalized >= playerTotalNorm;
+        }
+
+        int ghostIdx = FindNearestCenterIndex(pts, ghostPos);
+        int diff = (ghostIdx - carIdx + n) % n;
+        return diff > 0 && diff < n / 2;
+    }
+
+    static int FindNearestCenterIndex(List<Vector3> pts, Vector3 pos)
+    {
+        int best = 0;
+        float bestSqr = float.MaxValue;
+        for (int i = 0; i < pts.Count; i++)
+        {
+            float d = (pts[i] - pos).sqrMagnitude;
+            if (d < bestSqr) { bestSqr = d; best = i; }
+        }
+        return best;
     }
 
     void HandleCarTriggerEnter(Collider2D other)
@@ -1025,12 +1149,12 @@ public class RaceManager : MonoBehaviour
         {
             raceAudio.StopLoopsImmediate();
             raceAudio.PlayFinish(beatGhost);
-            raceAudio.PlayCrowdCheer(beatGhost ? 1.0f : 0.65f);
+            raceAudio.PlayVictoryCrowdCheer(beatGhost);
             raceAudio.UpdateRaceMusic(RaceAudio.MusicState.Finished);
         }
 
         if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
-            trackGenerator.ActiveCrowd.TriggerCheer(beatGhost ? 1.8f : 1.1f);
+            trackGenerator.ActiveCrowd.TriggerCheer(beatGhost ? 2.2f : 1.5f);
 
         if (isNewBest)
         {
@@ -1052,7 +1176,7 @@ public class RaceManager : MonoBehaviour
         int medalTier = earnedGold ? 3 : earnedSilver ? 2 : earnedBronze ? 1 : 0;
         SaveTrackProgress(currentTrackBest, medalTier, isNewBest && !isTutorialActive);
 
-        if (!isTutorialActive && trackGenerator != null && !trackGenerator.IsCustomTrack)
+        if (!isTutorialActive && trackGenerator != null && !trackGenerator.IsCustomTrack && !trackGenerator.IsDailyTrack)
             GameSaveManager.HighestUnlockedLevel = trackGenerator.currentLevel + 1;
 
         UpdateTargetUI();
@@ -1063,21 +1187,23 @@ public class RaceManager : MonoBehaviour
         {
             float diff = elapsedTime - challengeTargetTime;
             vsPbAhead = diff <= 0f;
-            vsPbText = vsPbAhead ? $"RIVAL {diff:0.000}s" : $"RIVAL +{diff:0.000}s";
+            vsPbText = vsPbAhead
+                ? $"▲ BEAT RIVAL BY {Mathf.Abs(diff):0.000}s!"
+                : $"▼ +{diff:0.000}s BEHIND RIVAL ({FormatTime(challengeTargetTime)})";
         }
         else if (!hadPreviousBest)
         {
-            vsPbText = "NEW PB";
+            vsPbText = "★ FIRST PERSONAL BEST SET!";
             vsPbAhead = true;
         }
         else if (isNewBest)
         {
-            vsPbText = $"{(elapsedTime - previousBest):0.000}s";
+            vsPbText = $"▲ NEW PERSONAL BEST!  -{Mathf.Abs(elapsedTime - previousBest):0.000}s FASTER";
             vsPbAhead = true;
         }
         else
         {
-            vsPbText = $"+{(elapsedTime - previousBest):0.000}s";
+            vsPbText = $"▼ +{(elapsedTime - previousBest):0.000}s SLOWER THAN PB ({FormatTime(previousBest)})";
             vsPbAhead = false;
         }
 
@@ -1143,7 +1269,8 @@ public class RaceManager : MonoBehaviour
             driftScore = Mathf.RoundToInt(driftScore),
             topSpeedKph = Mathf.RoundToInt(topSpeedKph),
             isTutorial = isTutorialActive,
-            isCompete = hasActiveChallenge || (trackGenerator != null && trackGenerator.IsCustomTrack)
+            isCompete = hasActiveChallenge || (trackGenerator != null && trackGenerator.IsCustomTrack),
+            isDailyTrack = trackGenerator != null && trackGenerator.IsDailyTrack
         });
     }
 
@@ -1248,6 +1375,10 @@ public class RaceManager : MonoBehaviour
                 isTutorialActive = false;
                 trackGenerator.GenerateNewLevel(GameSaveManager.CurrentLevel);
             }
+            else if (trackGenerator.IsDailyTrack)
+            {
+                trackGenerator.GenerateNewLevel(GameSaveManager.CurrentLevel);
+            }
             else if (trackGenerator.IsCustomTrack)
             {
                 int nextSeed = UnityEngine.Random.Range(100000, 999999);
@@ -1317,6 +1448,8 @@ public class RaceManager : MonoBehaviour
         if (trackGenerator.IsTutorialTrack)
             return "TUTORIAL: DRIFT SCHOOL";
         string lapSuffix = totalLaps > 1 ? $" · {totalLaps} LAPS" : string.Empty;
+        if (trackGenerator.IsDailyTrack)
+            return $"{trackGenerator.CurrentTrackName}{lapSuffix}";
         if (trackGenerator.IsCustomTrack)
             return $"CUSTOM: {trackGenerator.CurrentTrackName}{lapSuffix}";
         return $"LEVEL {trackGenerator.currentLevel + 1}: {trackGenerator.CurrentTrackName}{lapSuffix}";

@@ -14,10 +14,10 @@ public class GhostRunner : MonoBehaviour
     public Transform playerCar;
     public Transform ghostVisual;
     public float sampleInterval = 0.05f;
-    public Color ghostTint = new Color(0f, 0.898f, 1f, 0.44f);          // Translucent cyan PB ghost (#00E5FF)
-    public Color goldGhostTint = new Color(0.961f, 0.769f, 0f, 0.46f);  // Translucent gold pace ghost (#F5C400)
-    public Color rivalGhostTint = new Color(1f, 0.22f, 0.58f, 0.56f);   // Translucent hot-magenta friend rival ghost (#FF3894)
-    [Range(0.1f, 0.8f)] public float ghostAlpha = 0.46f;
+    public Color ghostTint = new Color(0f, 0.898f, 1f, 0.68f);          // Translucent cyan PB ghost (#00E5FF)
+    public Color goldGhostTint = new Color(0.961f, 0.769f, 0f, 0.70f);  // Translucent gold pace ghost (#F5C400)
+    public Color rivalGhostTint = new Color(1f, 0.22f, 0.58f, 0.74f);   // Translucent hot-magenta friend rival ghost (#FF3894)
+    [Range(0.1f, 0.85f)] public float ghostAlpha = 0.68f;
 
     private readonly List<Sample> currentRecording = new List<Sample>();
     private readonly List<Sample> lastFinishedRecording = new List<Sample>();
@@ -37,6 +37,15 @@ public class GhostRunner : MonoBehaviour
     public bool HasChallengeGhost => challengeGhost.Count > 1;
     public bool IsReplayingGoldGhost { get; private set; }
     public bool IsReplayingChallengeGhost { get; private set; }
+    public bool IsGhostActive => replaying && ghostVisual != null && ghostVisual.gameObject.activeSelf;
+    public Vector3 GhostWorldPosition => ghostVisual != null ? ghostVisual.position : Vector3.zero;
+    public float BestGhostDuration => bestGhost.Count > 1 ? bestGhost[bestGhost.Count - 1].elapsed : 0f;
+    public float ActiveReplayProgressNormalized =>
+        (activeReplayTrack != null && activeReplayTrack.Count > 1)
+            ? Mathf.Clamp01((float)replayCursor / (activeReplayTrack.Count - 1))
+            : 0f;
+    public string ActiveGhostTag => IsReplayingChallengeGhost ? "RIVAL" : (IsReplayingGoldGhost ? "GOLD" : "PB");
+    public Color ActiveGhostColor => IsReplayingChallengeGhost ? rivalGhostTint : (IsReplayingGoldGhost ? goldGhostTint : ghostTint);
     public List<Sample> GetLastFinishedRecordingCopy() => new List<Sample>(lastFinishedRecording);
 
     void Awake()
@@ -76,6 +85,42 @@ public class GhostRunner : MonoBehaviour
         IsReplayingChallengeGhost = false;
     }
 
+    /// <summary>Places the ghost car visibly on the starting grid during 3-2-1 countdown.</summary>
+    public void PreviewOnStartGrid(bool preferPbGhost = true)
+    {
+        List<Sample> track = SelectTrackForRun(preferPbGhost, out Color tint, out bool isGold, out bool isChallenge);
+        if (ghostVisual == null || track == null || track.Count < 2) return;
+
+        IsReplayingGoldGhost = isGold;
+        IsReplayingChallengeGhost = isChallenge;
+        ApplyGhostVisualTint(tint);
+        ghostVisual.gameObject.SetActive(true);
+        Sample first = track[0];
+        ghostVisual.position = new Vector3(first.pos.x, first.pos.y, 0f);
+        ghostVisual.rotation = Quaternion.Euler(0f, 0f, first.angleZ);
+    }
+
+    List<Sample> SelectTrackForRun(bool preferPbGhost, out Color tint, out bool isGold, out bool isChallenge)
+    {
+        if (HasChallengeGhost)
+        {
+            tint = rivalGhostTint; isGold = false; isChallenge = true;
+            return challengeGhost;
+        }
+        if (preferPbGhost && HasBestGhost)
+        {
+            tint = ghostTint; isGold = false; isChallenge = false;
+            return bestGhost;
+        }
+        if (HasGoldGhost)
+        {
+            tint = goldGhostTint; isGold = true; isChallenge = false;
+            return goldGhost;
+        }
+        tint = ghostTint; isGold = false; isChallenge = false;
+        return null;
+    }
+
     public void BeginRun(bool preferPbGhost = true)
     {
         currentRecording.Clear();
@@ -84,34 +129,11 @@ public class GhostRunner : MonoBehaviour
         replayCursor = 0;
         recording = true;
 
-        // Priority: Friend Challenge Ghost > Faster-than-Gold PB Ghost > Simulated Gold Pace Ghost
-        if (HasChallengeGhost)
-        {
-            activeReplayTrack = challengeGhost;
-            IsReplayingChallengeGhost = true;
-            IsReplayingGoldGhost = false;
-            ApplyGhostVisualTint(rivalGhostTint);
-        }
-        else if (preferPbGhost && HasBestGhost)
-        {
-            activeReplayTrack = bestGhost;
-            IsReplayingChallengeGhost = false;
-            IsReplayingGoldGhost = false;
-            ApplyGhostVisualTint(ghostTint);
-        }
-        else if (HasGoldGhost)
-        {
-            activeReplayTrack = goldGhost;
-            IsReplayingChallengeGhost = false;
-            IsReplayingGoldGhost = true;
-            ApplyGhostVisualTint(goldGhostTint);
-        }
-        else
-        {
-            activeReplayTrack = null;
-            IsReplayingChallengeGhost = false;
-            IsReplayingGoldGhost = false;
-        }
+        activeReplayTrack = SelectTrackForRun(preferPbGhost, out Color tint, out bool isGold, out bool isChallenge);
+        IsReplayingGoldGhost = isGold;
+        IsReplayingChallengeGhost = isChallenge;
+        if (activeReplayTrack != null)
+            ApplyGhostVisualTint(tint);
 
         replaying = activeReplayTrack != null && activeReplayTrack.Count > 1;
 
@@ -121,7 +143,7 @@ public class GhostRunner : MonoBehaviour
             if (replaying)
             {
                 Sample first = activeReplayTrack[0];
-                ghostVisual.position = first.pos;
+                ghostVisual.position = new Vector3(first.pos.x, first.pos.y, 0f);
                 ghostVisual.rotation = Quaternion.Euler(0f, 0f, first.angleZ);
             }
         }
@@ -185,7 +207,7 @@ public class GhostRunner : MonoBehaviour
             Color c = tint;
             c.a = Mathf.Max(ghostAlpha, tint.a);
             sr.color = c;
-            sr.sortingOrder = 4; // Always beneath player car (sort 5)
+            sr.sortingOrder = 5; // Render crisply above skid marks & smoke (visible on 1-lap & multi-lap tracks!)
         }
     }
 
@@ -218,6 +240,9 @@ public class GhostRunner : MonoBehaviour
         if (!replaying || ghostVisual == null || activeReplayTrack == null || activeReplayTrack.Count < 2)
             return;
 
+        if (!ghostVisual.gameObject.activeSelf)
+            ghostVisual.gameObject.SetActive(true);
+
         if (replayCursor > 0 && activeReplayTrack[replayCursor].elapsed > elapsed)
             replayCursor = 0;
 
@@ -229,7 +254,8 @@ public class GhostRunner : MonoBehaviour
         float span = Mathf.Max(0.0001f, b.elapsed - a.elapsed);
         float t = Mathf.Clamp01((elapsed - a.elapsed) / span);
 
-        ghostVisual.position = Vector2.Lerp(a.pos, b.pos, t);
+        Vector2 pos = Vector2.Lerp(a.pos, b.pos, t);
+        ghostVisual.position = new Vector3(pos.x, pos.y, 0f);
         ghostVisual.rotation = Quaternion.Euler(0f, 0f, Mathf.LerpAngle(a.angleZ, b.angleZ, t));
     }
 }

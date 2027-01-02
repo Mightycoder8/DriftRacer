@@ -26,91 +26,111 @@ TextField {
     flex-grow: 1;
 }
 
-/* Top Home Bar (anchored TOP-RIGHT over the dark circuit half so it NEVER overlaps DRIFTRACER title!) */
+/* Full-Overlay Home Portal Container: Top-Right Wallet/Rewards + Bottom-Right Big Action Dock */
 .portal-home-bar {
     position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.portal-top-strip {
+    position: absolute;
     right: 34px;
-    top: 22px;
-    max-width: 56%;
+    top: 24px;
     flex-direction: row;
     align-items: center;
     justify-content: flex-end;
-    flex-wrap: wrap;
+}
+
+.portal-action-dock {
+    position: absolute;
+    right: 34px;
+    bottom: 84px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
 }
 
 .coin-pill {
     flex-direction: row;
     align-items: center;
-    background-color: rgba(17, 19, 24, 0.94);
-    border-width: 2px;
+    background-color: #111318;
+    border-width: 2.5px;
     border-color: #F5C400;
-    border-top-left-radius: 10px;
-    border-top-right-radius: 10px;
-    border-bottom-left-radius: 10px;
-    border-bottom-right-radius: 10px;
-    padding: 7px 14px;
-    margin-right: 10px;
-    margin-bottom: 8px;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    padding: 10px 20px;
+    margin-right: 12px;
 }
 
 .coin-pill--compact {
     padding: 6px 12px;
+    margin-right: 10px;
 }
 
 .coin-dot {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     background-color: #F5C400;
-    border-top-left-radius: 7px;
-    border-top-right-radius: 7px;
-    border-bottom-left-radius: 7px;
-    border-bottom-right-radius: 7px;
-    margin-right: 8px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    margin-right: 10px;
 }
 
 .coin-value {
     color: #F5C400;
-    font-size: 20px;
+    font-size: 26px;
     -unity-font-style: bold;
     margin: 0;
     padding: 0;
 }
 
 .coin-unit {
-    color: #94A3B8;
-    font-size: 13px;
+    color: #CBD5E1;
+    font-size: 15px;
     -unity-font-style: bold;
-    letter-spacing: 1.5px;
-    margin-left: 6px;
+    letter-spacing: 1.6px;
+    margin-left: 7px;
     padding: 0;
 }
 
 .portal-bar-btn {
-    padding: 8px 16px;
-    background-color: rgba(17, 19, 24, 0.92);
-    border-width: 1.5px;
-    border-color: rgba(255, 255, 255, 0.24);
-    border-top-left-radius: 9px;
-    border-top-right-radius: 9px;
-    border-bottom-left-radius: 9px;
-    border-bottom-right-radius: 9px;
+    padding: 11px 20px;
+    background-color: #111318;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.34);
+    border-top-left-radius: 11px;
+    border-top-right-radius: 11px;
+    border-bottom-left-radius: 11px;
+    border-bottom-right-radius: 11px;
     margin: 0;
-    margin-right: 10px;
-    margin-bottom: 8px;
+    margin-left: 10px;
 }
 
 .portal-bar-btn:hover {
     background-color: #1E2430;
     border-color: #F5C400;
-    scale: 1.04 1.04;
+    scale: 1.05 1.05;
 }
 
-.portal-bar-btn--gold {
+.portal-bar-btn--daily {
     border-color: #F5C400;
 }
 
 .portal-bar-btn--cyan {
     border-color: #00E5FF;
+    background-color: #0E1F2E;
+}
+
+.portal-bar-btn--cyan:hover {
+    background-color: #17334B;
+    border-color: #38F0FF;
 }
 
 .portal-bar-btn--pulse {
@@ -118,16 +138,25 @@ TextField {
     border-color: #FFE047;
 }
 
+.portal-bar-btn--pulse:hover {
+    background-color: #FFE047;
+    border-color: #FFFFFF;
+}
+
+.portal-bar-btn--pulse:hover .portal-bar-btn-label {
+    color: #111318;
+}
+
 .portal-bar-btn-label {
     color: #F8FAFC;
-    font-size: 15px;
+    font-size: 17px;
     -unity-font-style: bold;
     letter-spacing: 1.5px;
     margin: 0;
     padding: 0;
 }
 
-.portal-bar-btn--gold .portal-bar-btn-label {
+.portal-bar-btn--daily .portal-bar-btn-label {
     color: #F5C400;
 }
 
@@ -137,6 +166,75 @@ TextField {
 
 .portal-bar-btn--pulse .portal-bar-btn-label {
     color: #111318;
+}
+
+/* Prominent Bottom-Right Portal Action Buttons (Garage, Daily Track, Levels) */
+.portal-dock-btn {
+    height: 60px;
+    padding: 0 24px;
+    border-width: 2.5px;
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    margin-left: 12px;
+}
+
+.portal-dock-btn:hover {
+    scale: 1.04 1.04;
+}
+
+.portal-dock-btn--gold {
+    background-color: #F5C400;
+    border-color: #FFE047;
+}
+
+.portal-dock-btn--gold:hover {
+    background-color: #FFE047;
+    border-color: #FFFFFF;
+}
+
+.portal-dock-btn--cyan {
+    background-color: #0F2334;
+    border-color: #00E5FF;
+}
+
+.portal-dock-btn--cyan:hover {
+    background-color: #17334B;
+    border-color: #38F0FF;
+}
+
+.portal-dock-btn--dark {
+    background-color: #161C28;
+    border-color: rgba(248, 250, 252, 0.40);
+}
+
+.portal-dock-btn--dark:hover {
+    background-color: #222B3C;
+    border-color: #F5C400;
+}
+
+.portal-dock-label {
+    font-size: 20px;
+    -unity-font-style: bold;
+    letter-spacing: 1.8px;
+    margin: 0;
+    padding: 0;
+}
+
+.portal-dock-btn--gold .portal-dock-label {
+    color: #111318;
+}
+
+.portal-dock-btn--cyan .portal-dock-label {
+    color: #00E5FF;
+}
+
+.portal-dock-btn--dark .portal-dock-label {
+    color: #F8FAFC;
 }
 
 /* Post-Race Coin Payout & 2X Ad Reward Dock */
@@ -262,8 +360,10 @@ TextField {
     border-top-right-radius: 16px;
     border-bottom-left-radius: 16px;
     border-bottom-right-radius: 16px;
-    padding: 26px 28px;
+    padding: 24px 26px;
     flex-direction: column;
+    justify-content: flex-start;
+    overflow: hidden;
 }
 
 .shop-modal,
@@ -272,6 +372,7 @@ TextField {
     max-width: 94%;
     height: 760px;
     max-height: 90%;
+    overflow: hidden;
 }
 
 .hazard-pill {
@@ -334,6 +435,48 @@ TextField {
 .level-medal-tag--silver { color: #E2E8F0; }
 .level-medal-tag--bronze { color: #FDBA74; }
 
+.levels-footer-row {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 10px;
+    flex-shrink: 0;
+}
+
+.reset-save-btn {
+    padding: 8px 16px;
+    background-color: rgba(239, 68, 68, 0.14);
+    border-width: 1.5px;
+    border-color: rgba(239, 68, 68, 0.55);
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+    margin: 0;
+}
+
+.reset-save-btn:hover {
+    background-color: rgba(239, 68, 68, 0.28);
+    border-color: #EF4444;
+}
+
+.reset-save-btn--confirm {
+    background-color: #EF4444;
+    border-color: #FCA5A5;
+}
+
+.reset-save-label {
+    color: #F87171;
+    font-size: 13px;
+    -unity-font-style: bold;
+    letter-spacing: 1.4px;
+    margin: 0;
+    padding: 0;
+}
+
+.reset-save-btn--confirm .reset-save-label {
+    color: #FFFFFF;
+}
+
 .daily-modal {
     width: 780px;
     max-width: 92%;
@@ -350,7 +493,8 @@ TextField {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 16px;
+    margin-bottom: 14px;
+    flex-shrink: 0;
 }
 
 .modal-header-right {
@@ -431,6 +575,7 @@ TextField {
 .shop-tabs {
     flex-direction: row;
     margin-bottom: 14px;
+    flex-shrink: 0;
 }
 
 .shop-tab {
@@ -473,12 +618,76 @@ TextField {
 
 .shop-scroll {
     flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow: hidden;
+    background-color: rgba(8, 12, 20, 0.55);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.08);
+    border-top-left-radius: 12px;
+    border-top-right-radius: 12px;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    padding: 12px 10px 6px 12px;
+}
+
+.shop-scroll .unity-scroll-view__content-and-vertical-scroll-container {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.shop-scroll .unity-scroll-view__content-viewport {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.shop-scroll .unity-scroll-view__content-container {
+    flex-shrink: 0;
+}
+
+.shop-scroll .unity-scroller--vertical {
+    width: 12px;
+    margin-left: 6px;
+}
+
+.shop-scroll .unity-scroller--vertical .unity-base-slider__tracker {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-width: 0;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+.shop-scroll .unity-scroller--vertical .unity-base-slider__dragger {
+    background-color: rgba(245, 196, 0, 0.72);
+    border-width: 0;
+    border-top-left-radius: 6px;
+    border-top-right-radius: 6px;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
+    width: 10px;
+    left: 1px;
+}
+
+.shop-scroll .unity-scroller--vertical .unity-base-slider__dragger:hover {
+    background-color: #F5C400;
+}
+
+.shop-scroll .unity-scroller--vertical .unity-scroller__low-button,
+.shop-scroll .unity-scroller--vertical .unity-scroller__high-button {
+    display: none;
 }
 
 .shop-items-grid {
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: space-between;
+    padding-right: 4px;
 }
 
 .shop-card {
@@ -927,61 +1136,97 @@ TextField {
    ========================================================= */
 
 /* Ultrawide 21:9 & Landscape Phones */
-.portal-ultrawide .portal-home-bar {
+.portal-ultrawide .portal-top-strip {
     right: 54px;
-    top: 22px;
-    max-width: 52%;
+    top: 24px;
+}
+
+.portal-ultrawide .portal-action-dock {
+    right: 54px;
+    bottom: 84px;
 }
 
 /* Compact 4:3 / Narrow Desktop */
-.portal-compact .portal-home-bar {
+.portal-compact .portal-top-strip {
     right: 22px;
     top: 18px;
-    max-width: 50%;
+}
+
+.portal-compact .portal-action-dock {
+    right: 22px;
+    bottom: 78px;
+}
+
+.portal-compact .portal-dock-btn {
+    height: 52px;
+    padding: 0 16px;
+    margin-left: 8px;
+}
+
+.portal-compact .portal-dock-label {
+    font-size: 16px;
 }
 
 .portal-compact .portal-bar-btn {
-    padding: 7px 12px;
-    margin-right: 8px;
+    padding: 8px 14px;
+    margin-left: 8px;
 }
 
 .portal-compact .portal-bar-btn-label {
-    font-size: 13px;
+    font-size: 14px;
     letter-spacing: 1px;
 }
 
 .portal-compact .coin-pill {
-    padding: 6px 11px;
+    padding: 8px 14px;
     margin-right: 8px;
 }
 
 .portal-compact .coin-value {
-    font-size: 18px;
+    font-size: 20px;
 }
 
 /* Portrait Mobile Phones & Portrait Tablets (1080px reference width) */
-.portal-portrait .portal-home-bar {
+.portal-portrait .portal-top-strip {
     left: 20px;
     right: 20px;
-    top: 24px;
-    max-width: 100%;
+    top: 22px;
     justify-content: center;
+    flex-wrap: wrap;
+}
+
+.portal-portrait .portal-action-dock {
+    left: 20px;
+    right: 20px;
+    bottom: 112px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.portal-portrait .portal-dock-btn {
+    height: 56px;
+    padding: 0 18px;
+    margin: 0 6px 8px 6px;
+}
+
+.portal-portrait .portal-dock-label {
+    font-size: 17px;
 }
 
 .portal-portrait .coin-pill {
     padding: 8px 14px;
-    margin-right: 10px;
-    margin-bottom: 10px;
+    margin-right: 8px;
+    margin-bottom: 8px;
 }
 
 .portal-portrait .portal-bar-btn {
-    padding: 9px 15px;
-    margin-right: 10px;
-    margin-bottom: 10px;
+    padding: 9px 14px;
+    margin-left: 6px;
+    margin-bottom: 8px;
 }
 
 .portal-portrait .portal-bar-btn-label {
-    font-size: 16px;
+    font-size: 15px;
 }
 
 .portal-portrait .portal-modal {

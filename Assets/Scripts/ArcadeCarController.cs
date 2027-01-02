@@ -4,25 +4,42 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody2D))]
 public class ArcadeCarController : MonoBehaviour
 {
-    [Header("Controls")]
+    [Header("Controls (Smooth Mini Racer Arcade Handling)")]
     public bool autoAccelerate = true;
-    public float acceleration = 22f;
-    public float maxSpeed = 16f;
+    public float acceleration = 32f;
+    public float maxSpeed = 19.0f;
 
-    [Header("Smooth Steering & Drift")]
-    public float turnSpeed = 150f;
-    public float steerSmoothness = 9f; // Higher = snappier wheel turn
+    [Header("Responsive Grip, Drift & Flow")]
+    public float turnSpeed = 176f;
+    public float steerSmoothness = 11.5f;         // Smooth progressive Mini Racer turn-in (zero twitchiness)
+    public float steerReleaseSmoothness = 14.5f;  // Graceful self-centering on release
+    public float straightLateralDamp = 13.5f;     // Smoothly planted straightaways
+    public float cornerLateralDamp = 5.2f;        // Flowing Mini Racer rear-end sweep (zero washout, zero snap)
+    [Range(15f, 45f)] public float maxSlipAngleDeg = 30f;
+    [Tooltip("Natural Mini Racer cornering speed scrub settles the car cleanly into hairpins (78-94% speed).")]
+    public float cornerTurnDrag = 0.16f;
+    public float cornerSlipScrub = 0.34f;
+    [Range(0.65f, 0.96f)] public float minCornerSpeedRatio = 0.78f;
     [Range(0f, 1f)] public float straightGrip = 0.10f;
-    [Range(0f, 1f)] public float cornerDriftGrip = 0.88f;
+    [Range(0f, 1f)] public float cornerDriftGrip = 0.86f;
 
     public event System.Action<float> HardCrashOccurred;
+
+    [Header("Boost-State Handling Control")]
+    [Tooltip("Gentle extra steering authority while Mini-Turbo or Boost Pad is active (smooth, non-twitchy).")]
+    public float boostTurnMultiplier = 1.08f;
+    [Tooltip("Extra lateral tire grip while boosting so high-speed turns stay planted and controllable.")]
+    public float boostLateralGripMultiplier = 1.35f;
+    [Tooltip("Subtle steering smoothness boost while boosting to handle fast corrections smoothly.")]
+    public float boostSteerSmoothMultiplier = 1.08f;
+    [Range(10f, 35f)] public float boostMaxSlipAngleDeg = 22f;
 
     [Header("Tire Skid Trails (Auto-created if empty)")]
     public TrailRenderer[] skidTrails;
     public float rearWheelSpacing = 0.24f;
     public float rearWheelOffset = -0.35f;
-    public float skidSlipThreshold = 1.45f;
-    public float skidTrailLifetime = 4.8f;
+    public float skidSlipThreshold = 2.0f;
+    public float skidTrailLifetime = 4.2f;
 
     [Header("Center Racing Line Trail")]
     public bool showCenterRacingLine = true;
@@ -49,6 +66,10 @@ public class ArcadeCarController : MonoBehaviour
     private Transform shadowTransform;
     private SpriteRenderer tailGlowLeft;
     private SpriteRenderer tailGlowRight;
+    private SpriteRenderer exhaustFlameLeft;
+    private SpriteRenderer exhaustFlameRight;
+    private float backfireTimer;
+    private Color backfireColor = new Color(1.0f, 0.52f, 0.08f, 1f);
     private Vector3 baseLocalScale = Vector3.one;
     private bool baseScaleCaptured;
 
@@ -60,8 +81,9 @@ public class ArcadeCarController : MonoBehaviour
     private int driftZoneOverlapCount;
     private float hydroplaneTimer;
     private float empSlowTimer;
-    private float surfaceStraightGripOverride = -1f;
-    private float surfaceCornerGripOverride = -1f;
+    private float surfaceStraightDampOverride = -1f;
+    private float surfaceCornerDampOverride = -1f;
+    private float surfaceMaxSlipOverride = -1f;
     private float surfaceSpeedMultiplier = 1f;
     private float surfaceAccelMultiplier = 1f;
     private float surfaceTurnMultiplier = 1f;
@@ -73,18 +95,22 @@ public class ArcadeCarController : MonoBehaviour
     private bool usingHotSkidColor;
 
     public bool IsSliding { get; private set; }
+    public bool IsBoostControlling { get; private set; }
     public bool IsHydroplaning => hydroplaneTimer > 0f;
     public bool InDriftZone => driftZoneOverlapCount > 0;
     public float DriftIntensity { get; private set; }
     public float CurrentSpeed => rb != null ? rb.linearVelocity.magnitude : 0f;
     public float CurrentSidewaysSpeed => rb != null ? Mathf.Abs(Vector2.Dot(rb.linearVelocity, transform.right)) : 0f;
+    public float EffectiveMaxSpeed => maxSpeed * surfaceSpeedMultiplier;
+    public float EffectiveAcceleration => acceleration * surfaceAccelMultiplier;
 
     public void SetTrackSurfaceProfile(TrackGenerator.TrackHazardMode mode)
     {
         hydroplaneTimer = 0f;
         empSlowTimer = 0f;
-        surfaceStraightGripOverride = -1f;
-        surfaceCornerGripOverride = -1f;
+        surfaceStraightDampOverride = -1f;
+        surfaceCornerDampOverride = -1f;
+        surfaceMaxSlipOverride = -1f;
         surfaceSpeedMultiplier = 1f;
         surfaceAccelMultiplier = 1f;
         surfaceTurnMultiplier = 1f;
@@ -94,31 +120,33 @@ public class ArcadeCarController : MonoBehaviour
         switch (mode)
         {
             case TrackGenerator.TrackHazardMode.IceCircuit:
-                // True glossy ice: low straight traction, long sweeping slides, icy steering inertia
-                surfaceStraightGripOverride = 0.72f;
-                surfaceCornerGripOverride = 0.955f;
+                // True glossy ice: low straight damping (glides sideways!) + wider icy drift angle
+                surfaceStraightDampOverride = 2.6f;
+                surfaceCornerDampOverride = 1.7f;
+                surfaceMaxSlipOverride = 46f;
                 surfaceAccelMultiplier = 0.78f;
-                surfaceSteerSmoothMult = 0.62f;
+                surfaceSteerSmoothMult = 0.68f;
                 usingIceSkids = true;
                 break;
 
             case TrackGenerator.TrackHazardMode.RainStorm:
-                // Wet storm asphalt: slightly looser grip + puddles trigger hydroplane skids
-                surfaceStraightGripOverride = 0.24f;
-                surfaceCornerGripOverride = 0.90f;
+                // Wet storm asphalt: slightly looser recovery + water puddles trigger hydroplane skids
+                surfaceStraightDampOverride = 9.0f;
+                surfaceCornerDampOverride = 2.9f;
+                surfaceMaxSlipOverride = 41f;
                 break;
 
             case TrackGenerator.TrackHazardMode.NeonVoid:
                 // Cyber Overdrive: +16% top speed & razor-sharp reflex steering!
                 surfaceSpeedMultiplier = 1.16f;
                 surfaceAccelMultiplier = 1.18f;
-                surfaceTurnMultiplier = 1.16f;
-                surfaceSteerSmoothMult = 1.25f;
+                surfaceTurnMultiplier = 1.14f;
+                surfaceSteerSmoothMult = 1.22f;
                 break;
 
             case TrackGenerator.TrackHazardMode.LavaAbyss:
-                // High-stakes rail-less control: slightly tamed top speed for precision drifting
-                surfaceSpeedMultiplier = 0.95f;
+                // Tight Mini Racer precision around rail-less molten edges
+                surfaceSpeedMultiplier = 0.96f;
                 break;
         }
 
@@ -152,6 +180,11 @@ public class ArcadeCarController : MonoBehaviour
     public void SetDriftZoneOverlap(bool entered)
     {
         driftZoneOverlapCount = Mathf.Max(0, driftZoneOverlapCount + (entered ? 1 : -1));
+    }
+
+    public void SetBoostControlState(bool active)
+    {
+        IsBoostControlling = active;
     }
 
     public void SetHotTireMarks(bool hot)
@@ -249,6 +282,15 @@ public class ArcadeCarController : MonoBehaviour
         baseScaleCaptured = true;
     }
 
+    /// <summary>Triggers a crisp twin-tailpipe exhaust backfire flame pop on Mini-Turbo or Boost Pad!</summary>
+    public void TriggerExhaustBackfire(bool superBlue = false, float duration = 0.36f)
+    {
+        backfireTimer = Mathf.Max(backfireTimer, duration);
+        backfireColor = superBlue
+            ? new Color(0.18f, 0.90f, 1.0f, 1f)
+            : new Color(1.0f, 0.56f, 0.08f, 1f);
+    }
+
     public void ResetForTrack(Vector3 worldPos, Vector2 forwardDir)
     {
         if (rb == null) rb = GetComponent<Rigidbody2D>();
@@ -273,6 +315,7 @@ public class ArcadeCarController : MonoBehaviour
         empSlowTimer = 0f;
         driftZoneOverlapCount = 0;
         IsSliding = false;
+        IsBoostControlling = false;
         DriftIntensity = 0f;
         SetHotTireMarks(false);
         ClearTrails();
@@ -319,10 +362,13 @@ public class ArcadeCarController : MonoBehaviour
         empSlowTimer = 0f;
         driftZoneOverlapCount = 0;
         IsSliding = false;
+        IsBoostControlling = false;
         DriftIntensity = 0f;
         SetHotTireMarks(false);
         if (baseScaleCaptured)
             transform.localScale = baseLocalScale;
+        backfireTimer = 0f;
+        UpdateExhaustFlames();
         UpdateTailGlow(0.25f);
     }
 
@@ -354,14 +400,17 @@ public class ArcadeCarController : MonoBehaviour
         if (empSlowTimer > 0f)
             empSlowTimer -= Time.deltaTime;
 
-        float activeSteerSmooth = steerSmoothness * surfaceSteerSmoothMult;
+        float baseSteerRate = Mathf.Abs(targetSteer) > 0.01f ? steerSmoothness : steerReleaseSmoothness;
+        float boostSteerMult = IsBoostControlling ? boostSteerSmoothMultiplier : 1f;
+        float activeSteerSmooth = baseSteerRate * surfaceSteerSmoothMult * boostSteerMult;
         currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, activeSteerSmooth * Time.deltaTime);
         moveInput = autoAccelerate ? 1f : Input.GetAxisRaw("Vertical");
 
         float sidewaysSpeed = Mathf.Abs(Vector2.Dot(rb.linearVelocity, transform.right));
-        bool isSliding = (sidewaysSpeed > skidSlipThreshold || hydroplaneTimer > 0f) && rb.linearVelocity.magnitude > 3.5f;
+        // Water puddle hydroplaning is a wet skid hazard — NEVER counts as a clean drift!
+        bool isSliding = hydroplaneTimer <= 0f && sidewaysSpeed > skidSlipThreshold && rb.linearVelocity.magnitude > 4.5f;
         IsSliding = isSliding;
-        DriftIntensity = isSliding ? Mathf.Clamp01(sidewaysSpeed / 4.2f) : 0f;
+        DriftIntensity = isSliding ? Mathf.Clamp01((sidewaysSpeed - skidSlipThreshold) / 3.5f) : 0f;
 
         if (skidTrails != null)
         {
@@ -384,33 +433,78 @@ public class ArcadeCarController : MonoBehaviour
 
     void FixedUpdate()
     {
-        float forwardSpeed = Vector2.Dot(rb.linearVelocity, transform.up);
-        float effMaxSpeed = maxSpeed * surfaceSpeedMultiplier * (hydroplaneTimer > 0f ? 0.91f : 1f) * (empSlowTimer > 0f ? 0.74f : 1f);
-        float effAccel = acceleration * surfaceAccelMultiplier * (empSlowTimer > 0f ? 0.68f : 1f);
+        float dt = Time.fixedDeltaTime;
+        Vector2 forwardDir = transform.up;
+        Vector2 rightDir = transform.right;
 
-        bool canAccelerateForward = moveInput > 0f && forwardSpeed < effMaxSpeed;
-        bool canAccelerateBackward = moveInput < 0f && forwardSpeed > -effMaxSpeed * 0.5f;
-        if (canAccelerateBackward || canAccelerateForward)
+        float fwd = Vector2.Dot(rb.linearVelocity, forwardDir);
+        float lat = Vector2.Dot(rb.linearVelocity, rightDir);
+
+        float effMaxSpeed = maxSpeed * surfaceSpeedMultiplier * (hydroplaneTimer > 0f ? 0.90f : 1f) * (empSlowTimer > 0f ? 0.74f : 1f);
+        float effAccel = acceleration * surfaceAccelMultiplier * (empSlowTimer > 0f ? 0.68f : 1f);
+        float steerMag = Mathf.Abs(currentSteer);
+
+        // 1. Mini Racer auto-throttle + natural cornering speed scrub (no brake button needed!)
+        // Strong punchy recovery out of hairpins, tapering smoothly near top speed
+        if (moveInput > 0f)
         {
-            rb.AddForce(transform.up * moveInput * effAccel, ForceMode2D.Force);
+            if (fwd < effMaxSpeed)
+            {
+                float spdRatio = Mathf.Clamp01(fwd / Mathf.Max(1f, effMaxSpeed));
+                float punchAccel = effAccel * Mathf.Max(0.28f, 1.0f - spdRatio * 0.68f);
+                fwd = Mathf.Min(effMaxSpeed, fwd + punchAccel * dt);
+            }
+            // Steering & tire slip naturally scrub speed down to ~60-72% in tight hairpins, shrinking turning radius!
+            float minCornerSpd = effMaxSpeed * minCornerSpeedRatio;
+            if (steerMag > 0.05f && fwd > minCornerSpd)
+            {
+                float scrub = (cornerTurnDrag * steerMag * fwd + cornerSlipScrub * Mathf.Abs(lat)) * dt;
+                fwd = Mathf.Max(minCornerSpd, fwd - scrub);
+            }
+        }
+        else if (moveInput < 0f && fwd > -effMaxSpeed * 0.5f)
+        {
+            fwd -= effAccel * 0.7f * dt;
         }
 
-        Vector2 forwardVel = transform.up * Vector2.Dot(rb.linearVelocity, transform.up);
-        Vector2 rightVel = transform.right * Vector2.Dot(rb.linearVelocity, transform.right);
+        // 2. Mini Racer planted lateral grip:
+        //    - Straight / release: dead-planted ~0 deg slip (zero fishtailing!)
+        //    - Hard turns: tight, controllable 15-27 deg inward slip that hugs the inside curb!
+        float baseStraightDamp = surfaceStraightDampOverride >= 0f ? surfaceStraightDampOverride : straightLateralDamp;
+        // Slightly modulate corner damping from car's cornerDriftGrip stat so Garage cars still feel distinct
+        float carSlipTuning = Mathf.Lerp(1.20f, 0.85f, Mathf.InverseLerp(0.82f, 0.92f, cornerDriftGrip));
+        float baseCornerDamp = surfaceCornerDampOverride >= 0f
+            ? surfaceCornerDampOverride
+            : (cornerLateralDamp * carSlipTuning);
 
-        float baseStraight = surfaceStraightGripOverride >= 0f ? surfaceStraightGripOverride : straightGrip;
-        float baseCorner = surfaceCornerGripOverride >= 0f ? surfaceCornerGripOverride : cornerDriftGrip;
-        float grip = Mathf.Lerp(baseStraight, baseCorner, Mathf.Abs(currentSteer));
+        float latDamp = Mathf.Lerp(baseStraightDamp, baseCornerDamp, Mathf.Pow(steerMag, 1.15f));
+        if (IsBoostControlling && hydroplaneTimer <= 0f)
+            latDamp *= boostLateralGripMultiplier; // Extra high-speed tire bite during boost!
         if (hydroplaneTimer > 0f)
-            grip = Mathf.Max(grip, 0.945f); // Hydroplaning puddle skid!
+            latDamp = Mathf.Min(latDamp, 2.6f); // Water puddle hydroplane skid!
 
-        rb.linearVelocity = forwardVel + rightVel * grip;
+        float nextLat = lat * Mathf.Exp(-latDamp * dt);
 
-        float speedFactor = Mathf.Clamp01(rb.linearVelocity.magnitude / 2.5f);
-        float reverseSign = forwardSpeed >= -0.25f ? 1f : -1f;
-        float activeTurn = turnSpeed * surfaceTurnMultiplier * (hydroplaneTimer > 0f ? 0.82f : 1f);
-        float rotation = -currentSteer * activeTurn * speedFactor * reverseSign * Time.fixedDeltaTime;
+        // Cap lateral slip cleanly (tighter while boosting so fast movements stay razor-accurate!)
+        float maxSlipDeg = surfaceMaxSlipOverride > 0f ? surfaceMaxSlipOverride : maxSlipAngleDeg;
+        if (IsBoostControlling && hydroplaneTimer <= 0f)
+            maxSlipDeg = Mathf.Min(maxSlipDeg, boostMaxSlipAngleDeg);
+        if (hydroplaneTimer > 0f) maxSlipDeg = Mathf.Max(maxSlipDeg, 38f);
+        float maxLatAllowed = Mathf.Max(1.4f, Mathf.Abs(fwd) * Mathf.Tan(maxSlipDeg * Mathf.Deg2Rad));
+        nextLat = Mathf.Clamp(nextLat, -maxLatAllowed, maxLatAllowed);
+
+        Vector2 nextVel = forwardDir * fwd + rightDir * nextLat;
+        rb.linearVelocity = nextVel;
+
+        // 3. Smooth progressive Mini Racer turning (gentle micro-adjustments on taps, flowing carve when held!)
+        float speedFactor = Mathf.Clamp01(nextVel.magnitude / 6.5f);
+        float reverseSign = (autoAccelerate || fwd >= -0.25f) ? 1f : -1f;
+        float boostTurnMult = IsBoostControlling ? boostTurnMultiplier : 1f;
+        float activeTurn = turnSpeed * surfaceTurnMultiplier * boostTurnMult * (hydroplaneTimer > 0f ? 0.82f : 1f);
+        float curvedSteer = Mathf.Sign(currentSteer) * Mathf.Pow(Mathf.Abs(currentSteer), 1.18f);
+        float rotation = -curvedSteer * activeTurn * speedFactor * reverseSign * dt;
         rb.MoveRotation(rb.rotation + rotation);
+        rb.angularVelocity = 0f;
     }
 
     void UpdateCarVisualJuice(bool isSliding, float sidewaysSpeed)
@@ -432,6 +526,32 @@ public class ArcadeCarController : MonoBehaviour
         // Brighten brake/drift tail glow during slides or braking
         float targetGlow = isSliding ? 0.95f : (moveInput < 0f ? 0.85f : 0.25f);
         UpdateTailGlow(targetGlow);
+        UpdateExhaustFlames();
+    }
+
+    void UpdateExhaustFlames()
+    {
+        if (backfireTimer > 0f)
+            backfireTimer = Mathf.Max(0f, backfireTimer - Time.unscaledDeltaTime);
+
+        bool active = backfireTimer > 0f && enabled;
+        float flicker = active ? (0.72f + 0.28f * Mathf.Sin(Time.unscaledTime * 68f)) : 0f;
+        float fade = active ? Mathf.Clamp01(backfireTimer / 0.16f) : 0f;
+        float lenScale = active ? Mathf.Lerp(0.45f, 1.25f, flicker * fade) : 0f;
+
+        ApplyFlameVisual(exhaustFlameLeft, active, fade * flicker, lenScale);
+        ApplyFlameVisual(exhaustFlameRight, active, fade * flicker, lenScale);
+    }
+
+    void ApplyFlameVisual(SpriteRenderer sr, bool active, float alpha, float lenScale)
+    {
+        if (sr == null) return;
+        sr.enabled = active;
+        if (!active) return;
+        Color c = Color.Lerp(backfireColor, Color.white, 0.28f * alpha);
+        c.a = Mathf.Clamp01(alpha * 0.96f);
+        sr.color = c;
+        sr.transform.localScale = new Vector3(0.24f, 0.62f * lenScale, 1f);
     }
 
     void UpdateTailGlow(float alpha)
@@ -482,6 +602,56 @@ public class ArcadeCarController : MonoBehaviour
         // Subtle brake / drift tail light glow dots
         tailGlowLeft = CreateTailGlow("TailGlowLeft", softOval, new Vector3(-0.20f, -0.62f, 0f));
         tailGlowRight = CreateTailGlow("TailGlowRight", softOval, new Vector3(0.20f, -0.62f, 0f));
+
+        // Twin rear exhaust backfire flame sprites (pop brightly on Mini-Turbo & Boost Pads)
+        Sprite flameSprite = CreateExhaustFlameSprite(24, 48);
+        exhaustFlameLeft = CreateExhaustFlame("ExhaustFlameLeft", flameSprite, new Vector3(-0.15f, -0.76f, 0f));
+        exhaustFlameRight = CreateExhaustFlame("ExhaustFlameRight", flameSprite, new Vector3(0.15f, -0.76f, 0f));
+    }
+
+    SpriteRenderer CreateExhaustFlame(string objName, Sprite spr, Vector3 localPos)
+    {
+        GameObject go = new GameObject(objName);
+        go.transform.SetParent(transform, false);
+        go.transform.localPosition = localPos;
+        go.transform.localScale = new Vector3(0.24f, 0.62f, 1f);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = spr;
+        sr.color = new Color(1f, 0.56f, 0.08f, 0f);
+        sr.sortingOrder = 6;
+        sr.enabled = false;
+        return sr;
+    }
+
+    Sprite CreateExhaustFlameSprite(int w, int h)
+    {
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        for (int x = 0; x < w; x++)
+        {
+            float dx = Mathf.Abs((x / (float)(w - 1)) - 0.5f) * 2f; // 0 center -> 1 edge
+            for (int y = 0; y < h; y++)
+            {
+                // y = h-1 is top (attached to tailpipe), y = 0 is bottom (flame tip pointing backward)
+                float v = y / (float)(h - 1);
+                float widthProfile = Mathf.Pow(v, 0.55f);
+                float radial = dx / Mathf.Max(0.05f, widthProfile);
+                if (radial > 1f)
+                {
+                    tex.SetPixel(x, y, Color.clear);
+                }
+                else
+                {
+                    float core = Mathf.Clamp01(1f - radial);
+                    float a = core * core * Mathf.Pow(v, 0.35f);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+        }
+        tex.Apply();
+        runtimeAssets.Add(tex);
+        Sprite spr = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.92f), h);
+        runtimeAssets.Add(spr);
+        return spr;
     }
 
     SpriteRenderer CreateTailGlow(string objName, Sprite spr, Vector3 localPos)

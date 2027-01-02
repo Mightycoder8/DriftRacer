@@ -109,10 +109,22 @@
 
         <!-- 02 // IN-GAME HUD (STRICTLY NO MINIMAP) -->
         <ui:VisualElement name="hud-layer" class="hud-layer" picking-mode="Ignore">
+            <!-- Radial Anime Speed Lines Layer (fades in on Turbo / Top Speed) -->
+            <ui:VisualElement name="speed-lines-layer" class="speed-lines-layer" picking-mode="Ignore" />
+
+            <!-- Off-Screen Ghost Directional Chevron Arrow -->
+            <ui:VisualElement name="ghost-edge-arrow" class="ghost-edge-arrow" picking-mode="Ignore">
+                <ui:Label name="ghost-arrow-icon" text="▲" class="ghost-arrow-icon" picking-mode="Ignore" />
+                <ui:Label name="ghost-arrow-label" text="GOLD 12m" class="ghost-arrow-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+
             <ui:VisualElement name="top-hud" class="top-hud" picking-mode="Ignore">
-                <!-- Top-Left: Lap & Checkpoints -->
-                <ui:VisualElement class="hud-pill hud-pill--left" picking-mode="Ignore">
-                    <ui:Label name="status-label" text="1/1  |  CP 0/5" class="hud-meta" picking-mode="Ignore" />
+                <!-- Top-Left: Lap, Checkpoints & Live Ghost Distance Pill -->
+                <ui:VisualElement class="top-left-col" picking-mode="Ignore">
+                    <ui:VisualElement class="hud-pill hud-pill--left" picking-mode="Ignore">
+                        <ui:Label name="status-label" text="1/1  |  CP 0/5" class="hud-meta" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="ghost-gap-pill" text="GOLD · 12m AHEAD" class="ghost-gap-pill" picking-mode="Ignore" />
                 </ui:VisualElement>
 
                 <!-- Top-Right: Pause + Target & Live Timer -->
@@ -181,6 +193,12 @@
                 </ui:Button>
             </ui:VisualElement>
 
+            <!-- Floating Drift Combo Multiplier & Nice Drift Popups -->
+            <ui:VisualElement name="drift-combo-dock" class="drift-combo-dock" picking-mode="Ignore">
+                <ui:Label name="drift-combo-badge" text="DRIFT COMBO ×2" class="drift-combo-badge" picking-mode="Ignore" />
+                <ui:Label name="drift-popup-label" text="+500 NICE DRIFT!" class="drift-popup-label" picking-mode="Ignore" />
+            </ui:VisualElement>
+
             <!-- Bottom-Center: Exact Curved Radial Arc Speedometer + KPH Pod + DRIFT Badge -->
             <ui:VisualElement name="speed-dock" class="speed-dock" picking-mode="Ignore">
                 <ui:VisualElement name="speed-bar-panel" class="speed-bar-panel" picking-mode="Ignore">
@@ -235,14 +253,18 @@
                     <ui:Label text="TIME" class="finish-time-kicker" picking-mode="Ignore" />
                     <ui:Label name="finish-time-label" text="0.000s" class="finish-time" picking-mode="Ignore" />
 
+                    <!-- High-contrast PB Beat / Miss Callout Pill -->
+                    <ui:VisualElement name="finish-pb-pill" class="finish-pb-pill" picking-mode="Ignore">
+                        <ui:Label name="finish-pb-label" text="★ FIRST PERSONAL BEST SET!" class="finish-pb-text" picking-mode="Ignore" />
+                    </ui:VisualElement>
+
                     <ui:VisualElement class="finish-stat-line" picking-mode="Ignore">
                         <ui:Label name="finish-medal-label" text="GOLD MEDAL" class="finish-medal-text" picking-mode="Ignore" />
-                        <ui:Label text="|" class="finish-divider" picking-mode="Ignore" />
-                        <ui:Label name="finish-pb-label" text="VS PB: NEW PB" class="finish-pb-text" picking-mode="Ignore" />
+                        <ui:Label text="·" class="finish-divider" picking-mode="Ignore" />
+                        <ui:Label name="next-medal-gap-label" text="GOLD MASTERED!" class="next-medal-gap" picking-mode="Ignore" />
                     </ui:VisualElement>
 
                     <ui:Label name="finish-telemetry-label" text="DRIFT SCORE: 0 · TOP SPEED: 0 KPH" class="finish-telemetry" picking-mode="Ignore" />
-                    <ui:Label name="next-medal-gap-label" text="GOLD MASTERED!" class="next-medal-gap" picking-mode="Ignore" />
                 </ui:VisualElement>
 
                 <!-- Share Link Drawer (shown when SHARE is clicked) -->
@@ -268,6 +290,9 @@
                     </ui:Button>
                 </ui:VisualElement>
             </ui:VisualElement>
+
+            <!-- Winning Confetti, Sparks & Crowd Celebration Particle Layer -->
+            <ui:VisualElement name="finish-fx-layer" class="finish-fx-layer" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- Left-to-right black wipe transition -->

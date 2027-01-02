@@ -60,6 +60,8 @@ public class PortalGameBridge : MonoBehaviour
         {
             portalUI.CarOrThemeChanged += ApplyEquippedCarAndTheme;
             portalUI.LevelSelected += HandleLevelSelected;
+            portalUI.DailyTrackRequested += HandleDailyTrackRequested;
+            portalUI.ResetSaveRequested += HandleResetSaveRequested;
             portalUI.ModalOpenStateChanged += HandleModalOpenChanged;
         }
     }
@@ -76,6 +78,8 @@ public class PortalGameBridge : MonoBehaviour
         {
             portalUI.CarOrThemeChanged -= ApplyEquippedCarAndTheme;
             portalUI.LevelSelected -= HandleLevelSelected;
+            portalUI.DailyTrackRequested -= HandleDailyTrackRequested;
+            portalUI.ResetSaveRequested -= HandleResetSaveRequested;
             portalUI.ModalOpenStateChanged -= HandleModalOpenChanged;
         }
     }
@@ -108,8 +112,8 @@ public class PortalGameBridge : MonoBehaviour
         {
             var homeStage = baseRoot.Q<VisualElement>("design-stage");
             var splash = baseRoot.Q<VisualElement>("splash-overlay");
-            bool splashVisible = splash != null && splash.resolvedStyle.display != DisplayStyle.None;
-            bool homeVisible = homeStage != null && homeStage.resolvedStyle.display != DisplayStyle.None && !splashVisible;
+            bool splashVisible = splash != null && splash.style.display == DisplayStyle.Flex;
+            bool homeVisible = homeStage != null && homeStage.style.display != DisplayStyle.None && !splashVisible;
             portalUI.SetHomeBarVisible(homeVisible);
         }
     }
@@ -189,6 +193,32 @@ public class PortalGameBridge : MonoBehaviour
                     hidRewardDockForModal = false;
                 }
             }
+        }
+    }
+
+    void HandleResetSaveRequested()
+    {
+        GameSaveManager.ResetAllProgress();
+        if (economy != null) economy.ReloadStateFromPrefs();
+        if (trackGenerator != null) trackGenerator.GenerateNewLevel(0);
+        ApplyEquippedCarAndTheme();
+        if (baseUI != null) baseUI.ShowHome();
+    }
+
+    void HandleDailyTrackRequested()
+    {
+        if (portalUI != null)
+        {
+            portalUI.SetHomeBarVisible(false);
+            portalUI.HideFinishRewardDock();
+            portalUI.CloseAllModals();
+        }
+        if (baseUI != null)
+            baseUI.ShowRaceHUD();
+        if (raceManager != null)
+        {
+            raceManager.enabled = true;
+            raceManager.StartDailyChallenge();
         }
     }
 
@@ -273,15 +303,33 @@ public class PortalGameBridge : MonoBehaviour
                 summary.earnedGold,
                 summary.isNewBest,
                 summary.driftScore,
-                summary.isTutorial
+                summary.isTutorial,
+                summary.isDailyTrack
             );
             portalUI.ShowFinishRewardDock(breakdown);
         }
 
-        // Respectful mid-roll ad pacing between races (never on tutorial)
+        // Respectful mid-roll ad pacing between races (never on tutorial).
+        // When a Sponsored Ad shows on finish, suppress the hidden celebration during the ad
+        // and replay the full Finish audio + confetti + crowd cheers cleanly the moment the ad closes!
         if (!summary.isTutorial && adManager != null && adManager.ShouldTriggerMidrollAfterRace())
         {
-            adManager.ShowMidrollAd();
+            bool bigWin = summary.isNewBest || summary.earnedGold;
+            if (raceAudio != null) raceAudio.StopSfxImmediate();
+            if (baseUI != null) baseUI.SuppressFinishFXForAd();
+
+            adManager.ShowMidrollAd(() =>
+            {
+                if (raceAudio != null)
+                {
+                    raceAudio.PlayFinish(bigWin);
+                    raceAudio.PlayVictoryCrowdCheer(bigWin);
+                }
+                if (trackGenerator != null && trackGenerator.ActiveCrowd != null)
+                    trackGenerator.ActiveCrowd.TriggerCheer(bigWin ? 2.2f : 1.5f);
+                if (baseUI != null)
+                    baseUI.ReplayFinishCelebrationFX();
+            });
         }
     }
 
@@ -325,7 +373,7 @@ public class PortalGameBridge : MonoBehaviour
 
         if (raceManager != null && raceManager.ghostRunner != null && raceManager.ghostRunner.ghostVisual != null && uniqueCarSprite != null)
         {
-            var gsr = raceManager.ghostRunner.ghostVisual.GetComponentInChildren<SpriteRenderer>();
+            var gsr = raceManager.ghostRunner.ghostVisual.GetComponentInChildren<SpriteRenderer>(true);
             if (gsr != null) gsr.sprite = uniqueCarSprite;
         }
 

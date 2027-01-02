@@ -36,6 +36,7 @@ public class RaceAudio : MonoBehaviour
     public AudioClip lapCompleteClip;
     public AudioClip finalLapClip;
     public AudioClip crowdCheerClip;
+    public AudioClip victoryCrowdClip;
     public AudioClip crowdBooClip;
     public AudioClip waterSplashClip;
 
@@ -57,6 +58,7 @@ public class RaceAudio : MonoBehaviour
     private AudioClip genLap;
     private AudioClip genFinalLap;
     private AudioClip genCrowdCheer;
+    private AudioClip genVictoryCrowd;
     private AudioClip genCrowdBoo;
     private AudioClip genWaterSplash;
     private AudioClip genEngine;
@@ -119,6 +121,7 @@ public class RaceAudio : MonoBehaviour
         if (lapCompleteClip == null) lapCompleteClip = genLap = CreateArpeggio("LapComplete", new[] { 587.33f, 739.99f, 880f }, 0.065f, 0.16f, 0.36f);
         if (finalLapClip == null) finalLapClip = genFinalLap = CreateArpeggio("FinalLap", new[] { 659.25f, 783.99f, 987.77f, 1318.5f }, 0.06f, 0.20f, 0.44f);
         if (crowdCheerClip == null) crowdCheerClip = genCrowdCheer = CreateCrowdCheerSwell("CrowdCheer", 1.15f, 0.28f);
+        if (victoryCrowdClip == null) victoryCrowdClip = genVictoryCrowd = CreateVictoryCrowdCheer("VictoryCrowdCheer", 2.25f, 0.42f);
         if (crowdBooClip == null) crowdBooClip = genCrowdBoo = CreateCrowdBooGroan("CrowdBoo", 0.95f, 0.30f);
         if (waterSplashClip == null) waterSplashClip = genWaterSplash = CreateWaterSplashSfx("WaterSplash", 0.34f, 0.36f);
 
@@ -216,6 +219,7 @@ public class RaceAudio : MonoBehaviour
         DestroyClip(genLap);
         DestroyClip(genFinalLap);
         DestroyClip(genCrowdCheer);
+        DestroyClip(genVictoryCrowd);
         DestroyClip(genCrowdBoo);
         DestroyClip(genWaterSplash);
         DestroyClip(genEngine);
@@ -248,11 +252,18 @@ public class RaceAudio : MonoBehaviour
     public void PlayBoost() => PlayOneShot(boostClip, 0.95f);
     public void PlayLapComplete(bool isFinalLap) => PlayOneShot(isFinalLap ? finalLapClip : lapCompleteClip, 0.95f);
 
-    public void PlayCrowdCheer(float intensity = 0.7f)
+    public void PlayCrowdCheer(float intensity = 0.7f, bool force = false)
     {
-        if (Time.unscaledTime - lastCheerTime < 0.75f) return;
+        if (!force && Time.unscaledTime - lastCheerTime < 0.75f) return;
         lastCheerTime = Time.unscaledTime;
         PlayOneShot(crowdCheerClip, Mathf.Clamp(intensity, 0.3f, 1.0f));
+    }
+
+    public void PlayVictoryCrowdCheer(bool bigWin)
+    {
+        lastCheerTime = Time.unscaledTime;
+        AudioClip clip = victoryCrowdClip != null ? victoryCrowdClip : crowdCheerClip;
+        PlayOneShot(clip, bigWin ? 1.0f : 0.78f);
     }
 
     public void PlayCrowdBoo(float intensity = 0.85f)
@@ -312,6 +323,11 @@ public class RaceAudio : MonoBehaviour
     {
         if (engineSource != null) { engineSource.volume = 0f; engineSource.Stop(); }
         if (driftSource != null) { driftSource.volume = 0f; driftSource.Stop(); }
+    }
+
+    public void StopSfxImmediate()
+    {
+        if (sfxSource != null) sfxSource.Stop();
     }
 
     void PlayOneShot(AudioClip clip, float scale)
@@ -482,8 +498,63 @@ public class RaceAudio : MonoBehaviour
         return BuildClip(clipName, data);
     }
 
-    // =========================================================================
-    // PROCEDURAL SFX GENERATORS
+    AudioClip CreateVictoryCrowdCheer(string clipName, float duration, float amplitude)
+    {
+        int samples = Mathf.Max(1, Mathf.RoundToInt(SampleRate * duration));
+        float[] data = new float[samples];
+        float lp1 = 0f, lp2 = 0f, hp = 0f;
+        float clapLp = 0f;
+        var rng = new System.Random(2029);
+
+        // Pre-compute lively scattered crowd hand-clap burst times across the 2.25s cheer
+        const int clapCount = 26;
+        float[] clapTimes = new float[clapCount];
+        float[] clapAmps = new float[clapCount];
+        for (int c = 0; c < clapCount; c++)
+        {
+            clapTimes[c] = 0.08f + (c / (float)clapCount) * (duration * 0.78f) + (float)(rng.NextDouble() * 0.05);
+            clapAmps[c] = 0.55f + (float)(rng.NextDouble() * 0.45);
+        }
+
+        for (int i = 0; i < samples; i++)
+        {
+            float t = i / (float)SampleRate;
+            float u = i / (float)samples;
+            float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+
+            // 1. Rich stadium crowd roar (band-passed noise with excited swell)
+            lp1 += (white - lp1) * 0.16f;
+            lp2 += (lp1 - lp2) * 0.14f;
+            hp += (lp2 - hp) * 0.022f;
+            float roarBand = (lp2 - hp) * 3.1f;
+            float roarEnv = Envelope(i, samples, 0.12f, duration * 0.52f) * (0.85f + 0.15f * Mathf.Sin(t * 7.5f));
+
+            // 2. Crisp scattered applause / hand-claps
+            clapLp += (white - clapLp) * 0.42f;
+            float clapHit = 0f;
+            for (int c = 0; c < clapCount; c++)
+            {
+                float dt = t - clapTimes[c];
+                if (dt >= 0f && dt < 0.032f)
+                    clapHit += Mathf.Exp(-dt * 115f) * clapAmps[c];
+            }
+            float applause = (white - clapLp * 0.6f) * Mathf.Min(1.5f, clapHit) * 0.42f;
+
+            // 3. Subtle celebratory motorsport stadium horn/fanfare chord right at the finish pop
+            float horn = 0f;
+            if (t < 0.55f)
+            {
+                float hEnv = Mathf.Clamp01(t / 0.03f) * Mathf.Exp(-t * 4.2f);
+                horn = (Mathf.Sin(2f * Mathf.PI * 523.25f * t) * 0.45f
+                      + Mathf.Sin(2f * Mathf.PI * 659.25f * t) * 0.35f
+                      + Mathf.Sin(2f * Mathf.PI * 783.99f * t) * 0.25f) * hEnv * 0.22f;
+            }
+
+            data[i] = Mathf.Clamp((roarBand * roarEnv + applause + horn) * amplitude, -0.94f, 0.94f);
+        }
+
+        return BuildClip(clipName, data);
+    }
     // =========================================================================
     AudioClip CreateTone(string name, float freq, float duration, float amplitude)
     {

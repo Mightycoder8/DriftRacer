@@ -41,8 +41,8 @@ public class TrackGenerator : MonoBehaviour
     [Range(1.05f, 1.30f)] public float silverMultiplier = 1.12f;
     [Range(1.12f, 1.50f)] public float bronzeMultiplier = 1.24f;
     [Range(0.4f, 4.0f)] public float cornerSlowdownWeight = 1.6f;
-    public float fallbackMaxSpeed = 16f;
-    public float fallbackAcceleration = 20f;
+    public float fallbackMaxSpeed = 19f;
+    public float fallbackAcceleration = 32f;
 
     public enum TrackHazardMode
     {
@@ -66,6 +66,7 @@ public class TrackGenerator : MonoBehaviour
     public bool HasGuardRails => CurrentHazardMode != TrackHazardMode.LavaAbyss;
     public float ActiveHalfRoadWidth { get; private set; } = 3.25f;
     public bool IsCustomTrack { get; private set; }
+    public bool IsDailyTrack { get; private set; }
     public bool IsTutorialTrack { get; private set; }
     public int CurrentTrackSeed { get; private set; }
     public int CustomCheckpointOverride { get; private set; } = -1;
@@ -340,6 +341,7 @@ public class TrackGenerator : MonoBehaviour
         currentLevel = Mathf.Max(0, levelIndex);
         GameSaveManager.CurrentLevel = currentLevel;
         IsCustomTrack = false;
+        IsDailyTrack = false;
         IsTutorialTrack = false;
         CurrentTrackSeed = 0;
         CustomCheckpointOverride = -1;
@@ -378,6 +380,7 @@ public class TrackGenerator : MonoBehaviour
     public int GenerateCustomTrack(int seed, int laps, int checkpoints)
     {
         IsCustomTrack = true;
+        IsDailyTrack = false;
         IsTutorialTrack = false;
         CurrentHazardMode = TrackHazardMode.GuardRails;
         CurrentTrackSeed = seed;
@@ -397,10 +400,46 @@ public class TrackGenerator : MonoBehaviour
         return BuildSmoothTrack(currentControlPoints);
     }
 
+    /// <summary>Generates today's global deterministic Daily Challenge circuit from UTC date (yyyyMMdd).</summary>
+    public int GenerateDailyChallengeTrack()
+    {
+        System.DateTime utcToday = System.DateTime.UtcNow;
+        int dateSeed = utcToday.Year * 10000 + utcToday.Month * 100 + utcToday.Day;
+        var rng = new System.Random(dateSeed ^ 0x3D7A19);
+
+        IsCustomTrack = false;
+        IsDailyTrack = true;
+        IsTutorialTrack = false;
+        CurrentTrackSeed = dateSeed;
+
+        TrackHazardMode[] dailyModes = {
+            TrackHazardMode.GuardRails,
+            TrackHazardMode.RainStorm,
+            TrackHazardMode.LavaAbyss,
+            TrackHazardMode.IceCircuit,
+            TrackHazardMode.NeonVoid
+        };
+        CurrentHazardMode = dailyModes[Mathf.Abs(dateSeed) % dailyModes.Length];
+        TargetLaps = (utcToday.DayOfWeek == System.DayOfWeek.Saturday || utcToday.DayOfWeek == System.DayOfWeek.Sunday) ? 2 : 1;
+        CustomCheckpointOverride = 6;
+
+        string monthDay = utcToday.ToString("MMM dd", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant();
+        CurrentTrackName = $"DAILY · {monthDay}";
+
+        int archetype = Mathf.Abs(dateSeed / 7) % 4;
+        currentControlPoints = GenerateDeterministicCircuit(dateSeed, 2, CustomCheckpointOverride, archetype);
+        currentTargetBoostPads = CurrentHazardMode == TrackHazardMode.LavaAbyss ? 0 : 2;
+        currentTargetDriftZones = 3;
+        currentWidthBonus = (CurrentHazardMode == TrackHazardMode.LavaAbyss || CurrentHazardMode == TrackHazardMode.IceCircuit) ? 0.45f : 0.25f;
+
+        return BuildSmoothTrack(currentControlPoints);
+    }
+
     /// <summary>Builds a wide, forgiving sweeping circuit designed for new players learning to drift & boost.</summary>
     public int GenerateTutorialTrack()
     {
         IsCustomTrack = false;
+        IsDailyTrack = false;
         IsTutorialTrack = true;
         CurrentHazardMode = TrackHazardMode.GuardRails;
         CurrentTrackSeed = 0;
@@ -419,6 +458,9 @@ public class TrackGenerator : MonoBehaviour
     {
         if (IsTutorialTrack)
             return GenerateTutorialTrack();
+
+        if (IsDailyTrack)
+            return GenerateDailyChallengeTrack();
 
         if (IsCustomTrack)
             return GenerateCustomTrack(CurrentTrackSeed, TargetLaps, CustomCheckpointOverride > 0 ? CustomCheckpointOverride : 5);
@@ -489,7 +531,7 @@ public class TrackGenerator : MonoBehaviour
             Destroy(trackContainer.gameObject);
         }
         ActiveCrowd = null;
-        if (!IsCustomTrack && !IsTutorialTrack)
+        if (!IsCustomTrack && !IsTutorialTrack && !IsDailyTrack)
             TargetLaps = GetLapsForLevel(currentLevel);
         trackContainer = new GameObject($"Track_{(IsTutorialTrack ? "Tutorial" : IsCustomTrack ? CurrentTrackSeed.ToString() : (currentLevel + 1).ToString())}_{CurrentTrackName}").transform;
 
@@ -514,11 +556,11 @@ public class TrackGenerator : MonoBehaviour
         // Hazard-specific visual overrides so players IMMEDIATELY recognize Lava / Ice / Void levels!
         if (CurrentHazardMode == TrackHazardMode.LavaAbyss)
         {
-            activeRoadColor = new Color(0.115f, 0.095f, 0.105f, 1f);    // Charred volcanic basalt asphalt
-            activeCurbA = new Color(1.000f, 0.320f, 0.040f, 1f);        // Molten magma orange edge
-            activeCurbB = new Color(0.180f, 0.060f, 0.050f, 1f);        // Charred obsidian hazard stripe
-            activeRunoff = new Color(0.950f, 0.280f, 0.020f, 0.92f);    // Glowing molten lava lip
-            activeGrid = new Color(1.000f, 0.380f, 0.060f, 0.16f);
+            activeRoadColor = new Color(0.145f, 0.130f, 0.145f, 1f);    // Elevated dark basalt bridge asphalt
+            activeCurbA = new Color(1.000f, 0.360f, 0.040f, 1f);        // Hot magma hazard stripe
+            activeCurbB = new Color(0.140f, 0.090f, 0.090f, 1f);        // Charred obsidian hazard stripe
+            activeRunoff = new Color(0.880f, 0.240f, 0.020f, 0.96f);    // Contained glowing lava moat edge
+            activeGrid = new Color(0.450f, 0.160f, 0.100f, 0.15f);      // Subtle dark volcanic canyon grid
         }
         else if (CurrentHazardMode == TrackHazardMode.IceCircuit)
         {
@@ -635,12 +677,22 @@ public class TrackGenerator : MonoBehaviour
 
         if (spawnAtmosphereProps)
         {
-            if (CurrentHazardMode == TrackHazardMode.LavaAbyss || CurrentHazardMode == TrackHazardMode.NeonVoid)
-                CreateHazardSurroundField(TrackBounds, CurrentHazardMode);
-            else
+            if (CurrentHazardMode == TrackHazardMode.LavaAbyss)
+            {
+                // Sleek volcanic canyon design: dark obsidian arena + contained glowing lava moat hugging the bridge!
                 CreateArenaGrid(centerPoints);
-
-            CreateRibbon("TrackRunoff", centerPoints, activeTrackWidth + curbWidth * 2f + 2.4f, activeRunoff, -2);
+                CreateLavaMoatRibbons(centerPoints, activeTrackWidth);
+            }
+            else if (CurrentHazardMode == TrackHazardMode.NeonVoid)
+            {
+                CreateHazardSurroundField(TrackBounds, CurrentHazardMode);
+                CreateRibbon("TrackRunoff", centerPoints, activeTrackWidth + curbWidth * 2f + 2.4f, activeRunoff, -2);
+            }
+            else
+            {
+                CreateArenaGrid(centerPoints);
+                CreateRibbon("TrackRunoff", centerPoints, activeTrackWidth + curbWidth * 2f + 2.4f, activeRunoff, -2);
+            }
         }
 
         CreateDashedCurbs("LeftCurbs", ToVector3List(leftCurb), curbWidth, 0);
@@ -738,7 +790,7 @@ public class TrackGenerator : MonoBehaviour
         }
 
         // Interactive On-Track Features: Boost Pads on straights & Apex Drift Zones on corners
-        SpawnTrackFeatures(centerPoints, tangents, normals, checkpointIndices, halfRoad);
+        List<int> placedBoostPadIndices = SpawnTrackFeatures(centerPoints, tangents, normals, checkpointIndices, halfRoad);
 
         // Restore serialized defaults after building track
         roadColor = savedRoad;
@@ -748,22 +800,23 @@ public class TrackGenerator : MonoBehaviour
         arenaGridColor = savedGrid;
         trackWidth = savedWidth;
 
-        // Part 1: Curvature-aware realistic medal calibration (+ Multi-Lap & Gold Pace Ghost)
-        CalibrateMedalTimes(centerPoints, checkpointIndices);
+        // Part 1: Curvature-aware realistic medal calibration (matches player car speed + boost pads, NO drift boost!)
+        CalibrateMedalTimes(centerPoints, checkpointIndices, placedBoostPadIndices);
 
         LastCheckpointCount = checkpointTotal;
         return checkpointTotal;
     }
 
-    void SpawnTrackFeatures(
+    List<int> SpawnTrackFeatures(
         List<Vector3> pts,
         List<Vector2> tangents,
         List<Vector2> normals,
         int[] checkpointIndices,
         float halfRoad)
     {
+        List<int> placedBoostIndices = new List<int>();
         int count = pts.Count;
-        if (count < 24) return;
+        if (count < 24) return placedBoostIndices;
 
         GameObject featuresRoot = new GameObject("TrackFeatures");
         featuresRoot.transform.SetParent(trackContainer);
@@ -788,6 +841,7 @@ public class TrackGenerator : MonoBehaviour
 
                 lastPadIdx = i;
                 placedPads++;
+                placedBoostIndices.Add(i);
 
                 float ang = Mathf.Atan2(tangents[i].y, tangents[i].x) * Mathf.Rad2Deg - 90f;
                 GameObject pad = new GameObject($"BoostPad_{placedPads}");
@@ -919,6 +973,8 @@ public class TrackGenerator : MonoBehaviour
                 comp.Initialize(sr);
             }
         }
+
+        return placedBoostIndices;
     }
 
     void SpawnWeatherParticles(TrackHazardMode mode)
@@ -1085,7 +1141,7 @@ public class TrackGenerator : MonoBehaviour
     // =========================================================================
     // PART 1: CURVATURE-AWARE MEDAL TIME CALIBRATION
     // =========================================================================
-    void CalibrateMedalTimes(List<Vector3> pts, int[] checkpointIndices)
+    void CalibrateMedalTimes(List<Vector3> pts, int[] checkpointIndices, List<int> boostPadIndices = null)
     {
         int m = pts.Count;
         int laps = Mathf.Max(1, TargetLaps);
@@ -1101,22 +1157,49 @@ public class TrackGenerator : MonoBehaviour
             return;
         }
 
+        // Gold Ghost uses the EXACT SAME max speed AND acceleration curve as the player's car + Boost Pad surges (ZERO Drift Boost!)
         float maxSpeed = fallbackMaxSpeed;
         float accel = fallbackAcceleration;
         float linearDamping = 0.2f;
+        float minCornerRatio = 0.86f;
 
         if (playerCar != null)
         {
             var arcade = playerCar.GetComponent<ArcadeCarController>();
             if (arcade != null)
             {
-                if (arcade.maxSpeed > 1f) maxSpeed = arcade.maxSpeed;
-                if (arcade.acceleration > 1f) accel = arcade.acceleration;
+                if (arcade.EffectiveMaxSpeed > 1f) maxSpeed = arcade.EffectiveMaxSpeed;
+                if (arcade.EffectiveAcceleration > 1f) accel = arcade.EffectiveAcceleration;
+                minCornerRatio = Mathf.Clamp(arcade.minCornerSpeedRatio, 0.58f, 0.94f);
             }
             var rb = playerCar.GetComponent<Rigidbody2D>();
             if (rb != null)
                 linearDamping = Mathf.Max(0f, rb.linearDamping);
         }
+
+        // Mark spline indices affected by on-track Boost Pads (simulates 0.42s Boost Pad surge, zero drift boost!)
+        bool[] onBoostPadSurge = new bool[m];
+        if (boostPadIndices != null)
+        {
+            for (int b = 0; b < boostPadIndices.Count; b++)
+            {
+                int startIdx = boostPadIndices[b];
+                for (int offset = 0; offset < 7; offset++)
+                    onBoostPadSurge[(startIdx + offset) % m] = true;
+            }
+        }
+
+        // Apply hazard & difficulty caution ONLY to corner speed (NOT to straight speed or launch acceleration!),
+        // so the Gold Ghost launches off the grid and cruises straights at 100% identical speed & acceleration to your car!
+        float hazardCornerExtra = 1.0f;
+        if (CurrentHazardMode == TrackHazardMode.LavaAbyss) hazardCornerExtra = 1.28f;
+        else if (CurrentHazardMode == TrackHazardMode.IceCircuit) hazardCornerExtra = 1.24f;
+        else if (CurrentHazardMode == TrackHazardMode.RainStorm) hazardCornerExtra = 1.16f;
+        else if (CurrentHazardMode == TrackHazardMode.NeonVoid) hazardCornerExtra = 1.12f;
+
+        float difficultyCornerScale = Mathf.Max(1f, goldDifficultyMultiplier);
+        float effectiveCornerWeight = Mathf.Max(cornerSlowdownWeight, 2.2f) * hazardCornerExtra * difficultyCornerScale;
+        float floorCornerRatio = Mathf.Clamp(minCornerRatio - 0.20f, 0.52f, 0.72f);
 
         float[] segLengths = new float[m];
         float[] targetSpeeds = new float[m];
@@ -1137,19 +1220,35 @@ public class TrackGenerator : MonoBehaviour
             float turnRad = Mathf.Acos(dot);
             float curvature = turnRad / Mathf.Max(0.05f, 0.5f * (l1 + l2));
 
-            float cornerSpeed = maxSpeed / (1f + curvature * cornerSlowdownWeight);
-            targetSpeeds[i] = Mathf.Clamp(cornerSpeed, maxSpeed * 0.52f, maxSpeed * 1.03f);
+            // Straight segments reach 100% of player's exact EffectiveMaxSpeed; sharp corners slow cleanly
+            float cornerSpeed = maxSpeed / (1f + curvature * effectiveCornerWeight);
+            float segSpeed = Mathf.Clamp(cornerSpeed, maxSpeed * floorCornerRatio, maxSpeed);
+            // Apply real Boost Pad burst where Boost Pads exist on the circuit (no drift boost!)
+            if (onBoostPadSurge[i])
+                segSpeed = maxSpeed * 1.18f;
+            targetSpeeds[i] = segSpeed;
         }
 
-        const float brakingDecel = 24f;
+        const float brakingDecel = 26f;
 
-        // Lap 1: Forward standing-start acceleration pass (v[0] = 0) + backward braking lookahead
+        // Exact ArcadeCarController acceleration law: punchAccel = effAccel * max(0.28, 1 - spdRatio * 0.68)
+        float ComputeExactCarAccel(float currentV, bool isBoostPad)
+        {
+            float spdRatio = Mathf.Clamp01(currentV / Mathf.Max(1f, maxSpeed));
+            float punchAccel = accel * Mathf.Max(0.28f, 1.0f - spdRatio * 0.68f);
+            if (isBoostPad)
+                punchAccel = Mathf.Max(punchAccel * 1.35f, accel * 0.85f);
+            return Mathf.Max(3.0f, punchAccel - linearDamping * currentV);
+        }
+
+        // Lap 1: Forward standing-start acceleration pass (v[0] = 0) matching player car launch 1:1 + braking lookahead
         float[] simSpeedsLap1 = new float[m];
         simSpeedsLap1[0] = 0f;
         for (int i = 1; i < m; i++)
         {
-            float effAccel = Mathf.Max(4f, accel - linearDamping * simSpeedsLap1[i - 1]);
-            float reachable = Mathf.Sqrt(simSpeedsLap1[i - 1] * simSpeedsLap1[i - 1] + 2f * effAccel * segLengths[i - 1]);
+            float vPrev = simSpeedsLap1[i - 1];
+            float effAccel = ComputeExactCarAccel(vPrev, onBoostPadSurge[i - 1]);
+            float reachable = Mathf.Sqrt(vPrev * vPrev + 2f * effAccel * segLengths[i - 1]);
             simSpeedsLap1[i] = Mathf.Min(targetSpeeds[i], reachable);
         }
         for (int i = m - 2; i >= 1; i--)
@@ -1162,9 +1261,13 @@ public class TrackGenerator : MonoBehaviour
         lap1CumTime[0] = 0f;
         for (int i = 0; i < m; i++)
         {
-            float nextV = i + 1 < m ? simSpeedsLap1[i + 1] : simSpeedsLap1[m - 1];
-            float vAvg = Mathf.Max(2.5f, 0.5f * (simSpeedsLap1[i] + nextV));
-            lap1CumTime[i + 1] = lap1CumTime[i] + (segLengths[i] / vAvg);
+            float v0 = simSpeedsLap1[i];
+            float v1 = i + 1 < m ? simSpeedsLap1[i + 1] : simSpeedsLap1[m - 1];
+            // Exact standing-start first-segment kinematics (from v0 = 0): t = sqrt(2*d/a)
+            float dtSeg = (i == 0 && v0 < 0.05f)
+                ? Mathf.Sqrt(2f * segLengths[0] / Mathf.Max(4f, ComputeExactCarAccel(0f, onBoostPadSurge[0])))
+                : (segLengths[i] / Mathf.Max(2.0f, 0.5f * (v0 + v1)));
+            lap1CumTime[i + 1] = lap1CumTime[i] + dtSeg;
         }
 
         // Flying lap (Laps 2..N): circular steady-state acceleration & braking across the start/finish straight
@@ -1175,8 +1278,9 @@ public class TrackGenerator : MonoBehaviour
             for (int i = 0; i < m; i++)
             {
                 int prev = (i - 1 + m) % m;
-                float effAccel = Mathf.Max(4f, accel - linearDamping * simSpeedsFlying[prev]);
-                float reachable = Mathf.Sqrt(simSpeedsFlying[prev] * simSpeedsFlying[prev] + 2f * effAccel * segLengths[prev]);
+                float vPrev = simSpeedsFlying[prev];
+                float effAccel = ComputeExactCarAccel(vPrev, onBoostPadSurge[prev]);
+                float reachable = Mathf.Sqrt(vPrev * vPrev + 2f * effAccel * segLengths[prev]);
                 simSpeedsFlying[i] = Mathf.Min(simSpeedsFlying[i], reachable);
             }
             for (int i = m - 1; i >= 0; i--)
@@ -1192,7 +1296,7 @@ public class TrackGenerator : MonoBehaviour
         for (int i = 0; i < m; i++)
         {
             float nextV = simSpeedsFlying[(i + 1) % m];
-            float vAvg = Mathf.Max(2.5f, 0.5f * (simSpeedsFlying[i] + nextV));
+            float vAvg = Mathf.Max(2.0f, 0.5f * (simSpeedsFlying[i] + nextV));
             flyingCumTime[i + 1] = flyingCumTime[i] + (segLengths[i] / vAvg);
         }
 
@@ -1200,11 +1304,13 @@ public class TrackGenerator : MonoBehaviour
         float flyingIdeal = flyingCumTime[m];
         IdealLapTime = lap1Ideal + flyingIdeal * (laps - 1);
 
-        GoldTime = Mathf.Round(IdealLapTime * goldDifficultyMultiplier * 100f) / 100f;
+        // Zero artificial timestamp scaling: Gold Ghost drives at 1:1 player car speed & acceleration,
+        // and GoldTime equals the Gold Ghost's exact finish time (beat the Gold Ghost using Drift Boosts to win Gold!)
+        GoldTime = Mathf.Round(IdealLapTime * 100f) / 100f;
         SilverTime = Mathf.Round(GoldTime * silverMultiplier * 100f) / 100f;
         BronzeTime = Mathf.Round(GoldTime * bronzeMultiplier * 100f) / 100f;
 
-        // Per-checkpoint Gold target splits across every lap
+        // Per-checkpoint Gold target splits across every lap (1:1 synced with Gold Ghost)
         int cpPerLap = checkpointIndices.Length;
         CheckpointIdealTimes = new float[cpPerLap * laps];
         for (int lap = 0; lap < laps; lap++)
@@ -1214,12 +1320,11 @@ public class TrackGenerator : MonoBehaviour
             for (int c = 0; c < cpPerLap; c++)
             {
                 int idx = Mathf.Clamp(checkpointIndices[c], 0, m);
-                CheckpointIdealTimes[lap * cpPerLap + c] = (lapStartOffset + cum[idx]) * goldDifficultyMultiplier;
+                CheckpointIdealTimes[lap * cpPerLap + c] = lapStartOffset + cum[idx];
             }
         }
 
-        // Build simulated Gold Pace Ghost trajectory matching GoldTime across all laps
-        float ghostScale = IdealLapTime > 0.01f ? (GoldTime / IdealLapTime) : goldDifficultyMultiplier;
+        // Build simulated Gold Pace Ghost trajectory at exact 1:1 car physics timing across all laps
         for (int lap = 0; lap < laps; lap++)
         {
             float lapStartOffset = lap == 0 ? 0f : (lap1Ideal + flyingIdeal * (lap - 1));
@@ -1231,7 +1336,7 @@ public class TrackGenerator : MonoBehaviour
                 float angleZ = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg - 90f;
                 GoldGhostSamples.Add(new GhostRunner.Sample
                 {
-                    elapsed = (lapStartOffset + cum[i]) * ghostScale,
+                    elapsed = lapStartOffset + cum[i],
                     pos = pts[i],
                     angleZ = angleZ
                 });
@@ -1241,7 +1346,7 @@ public class TrackGenerator : MonoBehaviour
         Vector2 finDir = ((Vector2)(pts[1] - pts[m - 1])).normalized;
         GoldGhostSamples.Add(new GhostRunner.Sample
         {
-            elapsed = GoldTime,
+            elapsed = IdealLapTime,
             pos = pts[0],
             angleZ = Mathf.Atan2(finDir.y, finDir.x) * Mathf.Rad2Deg - 90f
         });
@@ -2133,6 +2238,27 @@ public class TrackGenerator : MonoBehaviour
             if (dSqr < minSqr) minSqr = dSqr;
         }
         return Mathf.Sqrt(minSqr);
+    }
+
+    /// <summary>Creates a sleek contained glowing molten lava trench hugging only the track drop-off,
+    /// keeping the outer volcanic canyon dark, moody, and super readable instead of filling the whole screen.</summary>
+    void CreateLavaMoatRibbons(List<Vector3> centerPoints, float activeTrackWidth)
+    {
+        // Outer charred volcanic rock rim (frames the lava trench against the dark arena)
+        CreateRibbon("LavaCanyonRim", centerPoints, activeTrackWidth + curbWidth * 2f + 6.4f,
+            new Color(0.11f, 0.055f, 0.055f, 1f), -4);
+
+        // Deep glowing magma moat river flanking both sides of the elevated bridge
+        CreateRibbon("LavaMoatDeep", centerPoints, activeTrackWidth + curbWidth * 2f + 4.8f,
+            new Color(0.62f, 0.11f, 0.02f, 0.96f), -3);
+
+        // Bright molten core hugging the track drop-off edge (clear visual warning: don't drift off!)
+        CreateRibbon("LavaMoatCore", centerPoints, activeTrackWidth + curbWidth * 2f + 2.8f,
+            new Color(0.98f, 0.36f, 0.03f, 0.96f), -2);
+
+        // Thin hot-gold magma highlight right under the bridge lip
+        CreateRibbon("LavaMoatGlow", centerPoints, activeTrackWidth + curbWidth * 2f + 1.3f,
+            new Color(1.00f, 0.72f, 0.12f, 0.82f), -1);
     }
 
     void CreateHazardSurroundField(Bounds bounds, TrackHazardMode mode)
