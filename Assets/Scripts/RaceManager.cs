@@ -26,6 +26,10 @@ public class RaceManager : MonoBehaviour
     public float stuckDelaySeconds = 5f;
     public float holdToRestartDuration = 0.65f;
 
+    [Header("Portal Distribution (CrazyGames / Poki Compliance)")]
+    [Tooltip("When enabled, Compete SHARE copies a self-contained DRIFT:... challenge code with zero external URLs.")]
+    public bool shareChallengeCodeOnly = false;
+
     private const string BestTimeKeyPrefix = "DriftRacer_BestTime_Lv";
     private const string BestMedalKeyPrefix = "DriftRacer_BestMedal_Lv";
     private const string TutorialDoneKey = "DriftRacer_TutorialCompleted";
@@ -493,7 +497,9 @@ public class RaceManager : MonoBehaviour
             ghostSamples = ghostSamples
         };
 
-        return ChallengeCodec.BuildShareUrl(payload);
+        return shareChallengeCodeOnly
+            ? ChallengeCodec.BuildShareCode(payload)
+            : ChallengeCodec.BuildShareUrl(payload);
     }
 
     void FramePreviewCamera()

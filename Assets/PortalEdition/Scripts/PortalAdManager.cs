@@ -20,6 +20,8 @@ public class PortalAdManager : MonoBehaviour
     }
 
     [Header("Portal Ad Settings")]
+    [Tooltip("Disable during CrazyGames Basic Launch (monetization off); enable with official CrazyGames SDK for Full Launch.")]
+    public bool adsEnabled = true;
     public AdProvider activeProvider = AdProvider.SimulatedPreview;
     public int racesPerMidrollAd = 3;
     public float minSecondsBetweenMidrolls = 75f;
@@ -56,6 +58,7 @@ public class PortalAdManager : MonoBehaviour
     /// <summary>Called after a non-tutorial race finishes. Shows a mid-roll only if pacing allows.</summary>
     public bool ShouldTriggerMidrollAfterRace()
     {
+        if (!adsEnabled) return false;
         racesSinceLastAd++;
         bool enoughRaces = racesSinceLastAd >= Mathf.Max(1, racesPerMidrollAd);
         bool cooldownClear = (Time.unscaledTime - lastMidrollUnscaledTime) >= minSecondsBetweenMidrolls;
@@ -64,7 +67,7 @@ public class PortalAdManager : MonoBehaviour
 
     public void ShowMidrollAd(Action onFinished = null)
     {
-        if (IsAdPlaying)
+        if (!adsEnabled || IsAdPlaying)
         {
             onFinished?.Invoke();
             return;
@@ -77,7 +80,7 @@ public class PortalAdManager : MonoBehaviour
 
     public void ShowRewardedAd(string rewardLabel, Action<bool> onRewardResult)
     {
-        if (IsAdPlaying)
+        if (!adsEnabled || IsAdPlaying)
         {
             onRewardResult?.Invoke(false);
             return;

@@ -88,6 +88,15 @@ public static class ChallengeCodec
         return $"{baseUrl}#c={code}";
     }
 
+    /// <summary>
+    /// Portal-compliant self-contained Challenge Code (zero external URLs — safe for CrazyGames / Poki QA).
+    /// Friends paste this DRIFT:... code directly inside Compete to race the exact track and ghost.
+    /// </summary>
+    public static string BuildShareCode(ChallengeData data)
+    {
+        return $"DRIFT:{Encode(data)}";
+    }
+
     public static string Encode(ChallengeData data)
     {
         List<GhostRunner.Sample> samples = DownsampleGhost(data.ghostSamples, MaxEncodedSamples);
@@ -244,6 +253,9 @@ public static class ChallengeCodec
     {
         if (string.IsNullOrWhiteSpace(input)) return string.Empty;
         string trimmed = input.Trim();
+
+        if (trimmed.StartsWith("DRIFT:", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed.Substring(6).Trim();
 
         int hashIdx = trimmed.IndexOf("#c=", StringComparison.OrdinalIgnoreCase);
         if (hashIdx >= 0)

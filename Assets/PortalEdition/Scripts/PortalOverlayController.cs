@@ -404,9 +404,11 @@ public class PortalOverlayController : MonoBehaviour
             rewardBreakdownLabel.text = string.Join(" · ", parts);
         }
 
+        bool showAds = adManager != null && adManager.adsEnabled;
         if (doubleCoinsAdBtn != null)
         {
-            doubleCoinsAdBtn.SetEnabled(true);
+            doubleCoinsAdBtn.style.display = showAds ? DisplayStyle.Flex : DisplayStyle.None;
+            doubleCoinsAdBtn.SetEnabled(showAds);
             doubleCoinsAdBtn.EnableInClassList("reward-ad-btn--done", false);
         }
         if (doubleCoinsLabel != null)
@@ -554,6 +556,10 @@ public class PortalOverlayController : MonoBehaviour
 
         bool surveyDone = surveyManager != null && surveyManager.HasSubmittedSurvey;
         if (surveyBtnLabel != null) surveyBtnLabel.text = surveyDone ? "FEEDBACK" : "SURVEY +200";
+
+        bool showAds = adManager != null && adManager.adsEnabled;
+        if (shopFreeCoinsBtn != null)
+            shopFreeCoinsBtn.style.display = showAds ? DisplayStyle.Flex : DisplayStyle.None;
 
         if (shopBackdrop != null && shopBackdrop.style.display == DisplayStyle.Flex)
             RebuildShopList();

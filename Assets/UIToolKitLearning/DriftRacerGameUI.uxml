@@ -86,7 +86,7 @@
                 </ui:Button>
 
                 <!-- Optional: Paste a friend's challenge link/code directly -->
-                <ui:Label text="OR PASTE A FRIEND'S CHALLENGE LINK" class="compete-join-kicker" picking-mode="Ignore" />
+                <ui:Label name="compete-join-kicker" text="OR PASTE A FRIEND'S CHALLENGE LINK" class="compete-join-kicker" picking-mode="Ignore" />
                 <ui:VisualElement class="compete-join-row">
                     <ui:TextField name="compete-join-input" class="compete-join-input" />
                     <ui:Button name="compete-join-btn" class="compete-join-btn">

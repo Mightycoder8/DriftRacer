@@ -144,8 +144,10 @@ public class DriftRacerGameUIController : MonoBehaviour
     private Label homeChallengeLabel;
     private Label competeTrackNameLabel;
     private Label competeTrackMetaLabel;
+    private Label competeJoinKickerLabel;
     private Label competeJoinStatusLabel;
     private Label copyLinkLabel;
+    private Label shareLabel;
     private Label soundLabel;
     private Label statusLabel;
     private Label paceDeltaLabel;
@@ -501,8 +503,10 @@ public class DriftRacerGameUIController : MonoBehaviour
         homeChallengeLabel = root.Q<Label>("home-challenge-label");
         competeTrackNameLabel = root.Q<Label>("compete-track-name");
         competeTrackMetaLabel = root.Q<Label>("compete-track-meta");
+        competeJoinKickerLabel = root.Q<Label>("compete-join-kicker");
         competeJoinStatusLabel = root.Q<Label>("compete-join-status");
         copyLinkLabel = root.Q<Label>("copy-link-label");
+        shareLabel = root.Q<Label>("share-label");
         soundLabel = root.Q<Label>("sound-label");
         statusLabel = root.Q<Label>("status-label");
         paceDeltaLabel = root.Q<Label>("pace-delta-label");
@@ -787,6 +791,13 @@ public class DriftRacerGameUIController : MonoBehaviour
         if (finishBackdrop != null) finishBackdrop.style.display = DisplayStyle.None;
         if (competeLayer != null) competeLayer.style.display = DisplayStyle.Flex;
 
+        if (competeJoinKickerLabel != null)
+        {
+            bool codeOnly = raceManager != null && raceManager.shareChallengeCodeOnly;
+            competeJoinKickerLabel.text = codeOnly
+                ? "OR PASTE A FRIEND'S CHALLENGE CODE (DRIFT:...)"
+                : "OR PASTE A FRIEND'S CHALLENGE LINK";
+        }
         if (competeJoinStatusLabel != null)
         {
             competeJoinStatusLabel.text = string.Empty;
@@ -1354,6 +1365,8 @@ public class DriftRacerGameUIController : MonoBehaviour
 
         if (retryLabel != null) retryLabel.text = "RETRY";
         if (nextLabel != null) nextLabel.text = isTutorialFinish ? "START LV 1" : (isCustomTrack ? "NEW TRACK" : "NEXT");
+        if (shareLabel != null)
+            shareLabel.text = (raceManager != null && raceManager.shareChallengeCodeOnly) ? "SHARE CODE" : "SHARE";
         if (shareButton != null)
             shareButton.style.display = isCustomTrack ? DisplayStyle.Flex : DisplayStyle.None;
 

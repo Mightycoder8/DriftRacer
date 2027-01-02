@@ -12,9 +12,11 @@ public static class GitHubPagesWebGLBuilder
 {
     private const string MainScenePath = "Assets/Scenes/DriftRacer.unity";
     private const string PortalScenePath = "Assets/Scenes/DriftRacerPortal.unity";
+    private const string CrazyGamesBasicScenePath = "Assets/Scenes/DriftRacerCrazyGamesBasic.unity";
     private const string IconAssetPath = "Assets/Sprites/DriftRacerIcon.png";
     private const string OutputFolder = "docs";
     private const string PortalOutputFolder = "PortalWebGLBuild";
+    private const string CrazyGamesBasicOutputFolder = "CrazyGamesBasicBuild";
 
     [MenuItem("DriftRacer/Apply GitHub Pages WebGL Settings")]
     public static void ApplyGitHubPagesSettings()
@@ -25,10 +27,8 @@ public static class GitHubPagesWebGLBuilder
         PlayerSettings.SplashScreen.showUnityLogo = false;
         PlayerSettings.SplashScreen.backgroundColor = Color.black;
 
-        // Assign Default Game Icon
-        Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconAssetPath);
-        if (icon != null)
-            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+        // Assign Default + All Platform Icon Sizes
+        ApplyAllUnityIconSizesInternal(saveAssets: false);
 
         // GitHub Pages-compatible WebGL settings (Gzip + Decompression Fallback)
         PlayerSettings.WebGL.template = "PROJECT:DriftRacerWeb";
@@ -96,6 +96,47 @@ public static class GitHubPagesWebGLBuilder
     public static void BuildPortalToDocs()
     {
         BuildSingleSceneWebGL(PortalScenePath, OutputFolder);
+    }
+
+    [MenuItem("DriftRacer/Build CrazyGames Basic Launch (CrazyGamesBasicBuild/)")]
+    public static void BuildCrazyGamesBasicLaunch()
+    {
+        BuildSingleSceneWebGL(CrazyGamesBasicScenePath, CrazyGamesBasicOutputFolder);
+    }
+
+    [MenuItem("DriftRacer/Apply All Unity Icon Sizes")]
+    public static void ApplyAllUnityIconSizes()
+    {
+        ApplyAllUnityIconSizesInternal(saveAssets: true);
+    }
+
+    static void ApplyAllUnityIconSizesInternal(bool saveAssets)
+    {
+        Texture2D master = AssetDatabase.LoadAssetAtPath<Texture2D>(IconAssetPath);
+        if (master != null)
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { master }, IconKind.Any);
+
+        int[] standaloneSizes = PlayerSettings.GetIconSizes(UnityEditor.Build.NamedBuildTarget.Standalone, IconKind.Any);
+        if (standaloneSizes != null && standaloneSizes.Length > 0)
+        {
+            Texture2D[] icons = new Texture2D[standaloneSizes.Length];
+            for (int i = 0; i < standaloneSizes.Length; i++)
+                icons[i] = LoadIconForSize(standaloneSizes[i], master);
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Standalone, icons, IconKind.Any);
+        }
+
+        if (saveAssets)
+        {
+            AssetDatabase.SaveAssets();
+            Debug.Log("[DriftRacer] Attached all DriftRacer icon sizes to Unity Project Settings.");
+        }
+    }
+
+    static Texture2D LoadIconForSize(int size, Texture2D fallback)
+    {
+        string path = $"Assets/Sprites/Icons/DriftRacerIcon_{size}.png";
+        Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        return tex != null ? tex : fallback;
     }
 
     [MenuItem("DriftRacer/Reset Local Save Data")]
